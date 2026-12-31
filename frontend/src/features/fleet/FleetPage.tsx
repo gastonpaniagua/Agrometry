@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { establishmentsQuery, fieldsQuery, fleetOverviewQuery } from '@/api/queries'
+import { activeAlertsQuery, establishmentsQuery, fieldsQuery, fleetOverviewQuery } from '@/api/queries'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,6 +17,7 @@ export default function FleetPage() {
   const overview = useQuery(fleetOverviewQuery)
   const fields = useQuery(fieldsQuery)
   const establishments = useQuery(establishmentsQuery)
+  const alerts = useQuery(activeAlertsQuery)
   const [filters, setFilters] = useState(NO_FILTERS)
   const [focus, setFocus] = useState<MapFocus>({ kind: 'fleet' })
 
@@ -52,6 +53,7 @@ export default function FleetPage() {
       {(fields.isError || establishments.isError) && (
         <Warning>No se pudieron cargar los lotes o los establecimientos.</Warning>
       )}
+      {alerts.isError && <Warning>No se pudieron actualizar las alertas.</Warning>}
       <FleetSummary overview={overview.data} />
       <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[20rem_1fr]">
         <section
@@ -87,6 +89,7 @@ export default function FleetPage() {
           <div className="min-h-0 overflow-y-auto">
             <MachineList
               machines={machines}
+              alerts={alerts.data ?? []}
               updatedAt={overview.dataUpdatedAt}
               selectedId={selectedMachine?.machineId ?? null}
               onSelect={(id) => setFocus({ kind: 'machine', id })}

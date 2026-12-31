@@ -73,6 +73,50 @@ export interface Machine {
   currentOperator: { operatorName: string } | null
 }
 
+export type AlertType =
+  | 'TEMPERATURA_MOTOR'
+  | 'COMBUSTIBLE_BAJO'
+  | 'PRESION_ACEITE'
+  | 'TENSION_BATERIA'
+  | 'SIN_COMUNICACION'
+
+export type AlertSeverity = 'ADVERTENCIA' | 'CRITICA'
+
+export type AlertStatus = 'ACTIVA' | 'RESUELTA'
+
+export type AlertCondition = 'MAYOR_QUE' | 'MENOR_QUE'
+
+export interface Alert {
+  id: string
+  machineId: string
+  machineCode: string
+  type: AlertType
+  severity: AlertSeverity
+  status: AlertStatus
+  condition: AlertCondition | null
+  threshold: number | null
+  /** El peor valor registrado: máximo o mínimo según la condición. */
+  extremeValue: number | null
+  startedAt: string
+  lastDetectedAt: string
+  resolvedAt: string | null
+  /** null si sigue activa o se resolvió sola. */
+  resolvedByName: string | null
+}
+
+export interface AlertRuleUpdate {
+  threshold: number | null
+  minDurationSeconds: number | null
+  severity: AlertSeverity
+  enabled: boolean
+}
+
+export interface AlertRule extends AlertRuleUpdate {
+  type: AlertType
+  condition: AlertCondition | null
+  source: 'INICIAL' | 'ORGANIZACION' | 'MAQUINA'
+}
+
 export interface TrackPoint {
   /** Los puntos de tramos distintos no se unen: entre ellos faltan datos. */
   segment: number

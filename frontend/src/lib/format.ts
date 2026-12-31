@@ -5,6 +5,7 @@ const timeFormat = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'medium', hourCy
 const shortTimeFormat = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short', hourCycle: 'h23' })
 const relativeFormat = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' })
 const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 })
+const preciseFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 })
 
 export const formatDateTime = (value: string | number) => dateTimeFormat.format(new Date(value))
 
@@ -13,6 +14,9 @@ export const formatTime = (timestamp: number) => timeFormat.format(timestamp)
 export const formatShortTime = (timestamp: number) => shortTimeFormat.format(timestamp)
 
 export const formatNumber = (value: number) => numberFormat.format(value)
+
+/** Para umbrales y valores de alertas, que admiten dos decimales. */
+export const formatPrecise = (value: number) => preciseFormat.format(value)
 
 export function formatElapsed(since: string, now: number): string {
   const seconds = Math.floor((now - Date.parse(since)) / 1000)

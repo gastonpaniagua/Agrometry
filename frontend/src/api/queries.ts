@@ -1,13 +1,16 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { isLive, toInterval, type TimeRange } from '@/lib/timeRange'
 import { apiFetch, fetchAllPages } from './client'
 import type {
+  Alert,
+  AlertRule,
   CurrentUser,
   Establishment,
   Field,
   FleetOverview,
   Machine,
   MachineStatus,
+  Page,
   TelemetrySeries,
   TrackPoint,
 } from './types'
@@ -52,6 +55,30 @@ export const machineStatusQuery = (id: string) =>
     queryKey: ['machines', id, 'status'],
     queryFn: ({ signal }) => apiFetch<MachineStatus>(`/machines/${encodeURIComponent(id)}/status`, { signal }),
     refetchInterval: REFRESH_INTERVAL_MS,
+  })
+
+export const activeAlertsQuery = queryOptions({
+  queryKey: ['alerts', 'active'],
+  queryFn: ({ signal }) => fetchAllPages<Alert>('/alerts?status=ACTIVA', signal),
+  refetchInterval: REFRESH_INTERVAL_MS,
+})
+
+export const resolvedAlertsQuery = infiniteQueryOptions({
+  queryKey: ['alerts', 'resolved'],
+  queryFn: ({ pageParam, signal }) =>
+    apiFetch<Page<Alert>>(`/alerts?status=RESUELTA&page=${pageParam}`, { signal }),
+  initialPageParam: 0,
+  getNextPageParam: ({ page, totalPages }) => (page + 1 < totalPages ? page + 1 : undefined),
+})
+
+/** Sin máquina, son las reglas generales de la organización. */
+export const alertRulesQuery = (machineId: string) =>
+  queryOptions({
+    queryKey: ['alert-rules', machineId],
+    queryFn: ({ signal }) =>
+      apiFetch<AlertRule[]>(machineId ? `/alert-rules?machineId=${encodeURIComponent(machineId)}` : '/alert-rules', {
+        signal,
+      }),
   })
 
 /** Recorrido y serie se piden juntos para que el mapa y los gráficos muestren el mismo período. */

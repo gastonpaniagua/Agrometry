@@ -1,18 +1,21 @@
-import { ChevronRight } from 'lucide-react'
+import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
-import type { MachineStatus } from '@/api/types'
+import type { Alert, MachineStatus } from '@/api/types'
+import { Badge } from '@/components/ui/badge'
+import { ALERT_INFO } from '@/features/alerts/alertInfo'
 import { formatDateTime, formatElapsed, formatNumber } from '@/lib/format'
 import { MachineBadges } from './MachineBadges'
 import { MACHINE_TYPE_LABELS } from './status'
 
 interface Props {
   machines: MachineStatus[]
+  alerts: Alert[]
   updatedAt: number
   selectedId: string | null
   onSelect: (machineId: string) => void
 }
 
-export function MachineList({ machines, updatedAt, selectedId, onSelect }: Props) {
+export function MachineList({ machines, alerts, updatedAt, selectedId, onSelect }: Props) {
   if (machines.length === 0) {
     return <p className="p-3 text-sm text-muted-foreground">Ninguna máquina coincide con los filtros.</p>
   }
@@ -33,6 +36,7 @@ export function MachineList({ machines, updatedAt, selectedId, onSelect }: Props
               <span className="text-xs text-muted-foreground">{MACHINE_TYPE_LABELS[machine.machineType]}</span>
             </span>
             <MachineBadges machine={machine} />
+            <MachineAlerts alerts={alerts.filter(({ machineId }) => machineId === machine.machineId)} />
             <MachineActivity machine={machine} updatedAt={updatedAt} />
           </button>
           <Link
@@ -46,6 +50,22 @@ export function MachineList({ machines, updatedAt, selectedId, onSelect }: Props
         </li>
       ))}
     </ul>
+  )
+}
+
+/** La falta de comunicación ya la muestra la etiqueta de conectividad. */
+function MachineAlerts({ alerts }: { alerts: Alert[] }) {
+  const measured = alerts.filter(({ type }) => type !== 'SIN_COMUNICACION')
+  if (measured.length === 0) return null
+  return (
+    <span className="flex flex-wrap gap-1">
+      {measured.map(({ id, type, severity }) => (
+        <Badge key={id} variant={severity === 'CRITICA' ? 'destructive' : 'outline'}>
+          <TriangleAlert aria-hidden="true" />
+          {ALERT_INFO[type].label}
+        </Badge>
+      ))}
+    </span>
   )
 }
 

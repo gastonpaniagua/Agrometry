@@ -2,10 +2,11 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
-import { fieldsQuery, machineActivityQuery, machineQuery, machineStatusQuery } from '@/api/queries'
+import { activeAlertsQuery, fieldsQuery, machineActivityQuery, machineQuery, machineStatusQuery } from '@/api/queries'
 import type { Machine, MachineStatus } from '@/api/types'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Warning } from '@/components/Warning'
+import { AlertList } from '@/features/alerts/AlertList'
 import { MachineBadges } from '@/features/fleet/MachineBadges'
 import { MachineActivity } from '@/features/fleet/MachineList'
 import { MACHINE_TYPE_LABELS } from '@/features/fleet/status'
@@ -28,6 +29,7 @@ function MachineDetail({ machineId }: { machineId: string }) {
   const status = useQuery(machineStatusQuery(machineId))
   const activity = useQuery(machineActivityQuery(machineId, range))
   const fields = useQuery(fieldsQuery)
+  const alerts = useQuery(activeAlertsQuery)
 
   if (machine.isError) {
     // Un identificador mal escrito en la URL devuelve 400 y para el usuario es lo mismo.
@@ -42,12 +44,17 @@ function MachineDetail({ machineId }: { machineId: string }) {
     )
   }
 
+  const machineAlerts = alerts.data?.filter((alert) => alert.machineId === machineId) ?? []
   const showsPresent = !status.data || isLive(range, status.dataUpdatedAt)
 
   return (
     <main className="grid content-start gap-3 p-3 lg:overflow-y-auto">
       <BackLink />
       {machine.data && <MachineHeader machine={machine.data} status={status.data} updatedAt={status.dataUpdatedAt} />}
+      {alerts.isError && <Warning>No se pudieron actualizar las alertas.</Warning>}
+      {machineAlerts.length > 0 && (
+        <AlertList label="Alertas activas de la máquina" alerts={machineAlerts} updatedAt={alerts.dataUpdatedAt} />
+      )}
       <RangePicker
         range={range}
         onChange={(periodo) => setSearchParams({ periodo }, { replace: true })}

@@ -2,7 +2,7 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
-**Estado:** etapa 4 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. Siguen las alertas y el mantenimiento.
+**Estado:** etapa 4 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. De la etapa 5 ya están las alertas; sigue el mantenimiento.
 
 ## Stack
 
@@ -103,6 +103,10 @@ npm run build
 | GET | `/api/machines/{id}/telemetry/series` | Promedios por intervalo y temperatura máxima, para gráficos: todos. Requiere `from` y `to`, hasta 24 horas |
 | GET | `/api/machines/{id}/status` | Último estado, ubicación y conectividad: todos |
 | GET | `/api/fleet/overview` | Resumen y estado de las máquinas activas: todos |
+| GET | `/api/alerts` | Alertas, primero las activas: todos. Se filtra con `status` y `machineId` |
+| PATCH | `/api/alerts/{id}/resolve` | Resolver a mano: administrador, gerente y técnico |
+| GET | `/api/alert-rules` | Reglas vigentes: todos. Con `machineId`, las de esa máquina |
+| PUT, DELETE | `/api/alert-rules/{type}` | Cambiar una regla o volver a la anterior: administrador y gerente. Con `machineId`, solo para esa máquina |
 
 ## Telemetría
 
@@ -138,6 +142,20 @@ Solo `sequenceNumber` y `measuredAt` son obligatorios, porque no todas las máqu
 
 Si faltan sensores para decidir, se conserva el último estado conocido. La conectividad (`EN_LINEA` o `SIN_COMUNICACION`) va aparte: cambia a los 30 minutos sin mensajes, o a los 2 en el perfil `demo`.
 
+### Alertas
+
+| Regla | Valor inicial | Duración |
+|---|---|---|
+| `TEMPERATURA_MOTOR` | más de 105 °C | 60 s |
+| `COMBUSTIBLE_BAJO` | menos de 15 % | 60 s |
+| `PRESION_ACEITE` | menos de 1 bar, con el motor encendido | 10 s |
+| `TENSION_BATERIA` | menos de 12,5 V, con el motor encendido | 60 s |
+| `SIN_COMUNICACION` | el umbral de conectividad | no aplica |
+
+Los valores son ilustrativos y se cambian desde el dashboard, para toda la flota o para una máquina. Una alerta se cierra sola cuando el valor vuelve a ser normal durante el mismo tiempo, o a mano.
+
+El detalle está en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
+
 ### Simulador
 
 Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el ancho de labor. Cada máquina cambia de escenario cada 5 minutos. Para usar uno solo:
@@ -156,7 +174,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 2. **Flota (lista):** clientes, establecimientos, lotes, máquinas, operadores y dispositivos.
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
-5. **Alertas y mantenimiento:** reglas con duración, alertas sin repetir y servicios por horas.
+5. **Alertas (lista) y mantenimiento:** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
 6. **Operaciones y analítica:** órdenes de trabajo, hectáreas, consumo y ralentí.
 
 ## Decisiones técnicas
@@ -172,6 +190,9 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Permisos en el broker:** no hay acceso anónimo. El backend solo puede leer y el simulador solo puede publicar.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.
+- **Alertas sin repetir:** un índice único parcial permite una sola alerta activa por máquina y tipo; si la condición sigue, se actualiza la existente.
+- **Alertas sin datos viejos:** solo se evalúa la medición más nueva y de hasta 5 minutos. La duración vuelve a contar si faltan más de 2 minutos de datos.
+- **Reglas fuera de la ingesta:** se evalúan con un evento, después de guardar. Una falla en una regla no hace perder la medición.
 - **Consultas reducidas en la base:** un día de una máquina son unos 17.000 eventos. PostgreSQL los reduce a 2000 puntos para el recorrido y a 300 intervalos para los gráficos, usando el índice por máquina y fecha.
 - **Cortes a la vista:** el recorrido y los gráficos se interrumpen si faltan más de 5 minutos de datos, en lugar de unir los extremos.
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.

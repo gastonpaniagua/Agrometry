@@ -44,10 +44,11 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
 
 export async function fetchAllPages<T>(path: string, signal?: AbortSignal): Promise<T[]> {
   const items: T[] = []
+  const separator = path.includes('?') ? '&' : '?'
   let page = 0
   let totalPages: number
   do {
-    const result = await apiFetch<Page<T>>(`${path}?page=${page}&size=${PAGE_SIZE}`, { signal })
+    const result = await apiFetch<Page<T>>(`${path}${separator}page=${page}&size=${PAGE_SIZE}`, { signal })
     items.push(...result.content)
     totalPages = result.totalPages
     page++

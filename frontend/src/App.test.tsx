@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
-import type { FleetOverview } from '@/api/types'
+import type { Alert, FleetOverview } from '@/api/types'
 import { getToken, startSession } from '@/auth/session'
 import { pageOf, stubApi } from '@/test/api'
 import App from './App'
@@ -42,6 +43,7 @@ test('un 401 cierra la sesión y lleva al login', async () => {
     '/api/fleet/overview': unauthorized,
     '/api/fields': unauthorized,
     '/api/establishments': unauthorized,
+    '/api/alerts': unauthorized,
   })
   startSession('token-vencido')
 
@@ -62,6 +64,7 @@ test('una máquina sin comunicación conserva visible su último estado operativ
     '/api/fleet/overview': { body: offlineMachine },
     '/api/fields': { body: pageOf() },
     '/api/establishments': { body: pageOf() },
+    '/api/alerts': { body: pageOf() },
   })
   startSession('token-vigente')
 
@@ -75,4 +78,58 @@ test('una máquina sin comunicación conserva visible su último estado operativ
   expect(within(machine).getByText('Sin comunicación')).toBeVisible()
   expect(within(machine).queryByText(/km\/h/)).not.toBeInTheDocument()
   expect(screen.getByText('Trabajando, sin comunicación')).toBeInTheDocument()
+})
+
+const overheating: Alert = {
+  id: 'a1',
+  machineId: 'm1',
+  machineCode: 'TRACTOR-001',
+  type: 'TEMPERATURA_MOTOR',
+  severity: 'CRITICA',
+  status: 'ACTIVA',
+  condition: 'MAYOR_QUE',
+  threshold: 105,
+  extremeValue: 112.4,
+  startedAt: '2026-12-30T14:05:00Z',
+  lastDetectedAt: '2026-12-30T14:08:00Z',
+  resolvedAt: null,
+  resolvedByName: null,
+}
+
+test('un técnico ve la alerta con su valor y límite, y puede resolverla', async () => {
+  // Arrange
+  stubApi({
+    '/api/auth/me': { body: { ...user, role: 'TECHNICIAN' } },
+    '/api/alerts': { body: pageOf(overheating) },
+    '/api/alerts/a1/resolve': { body: { ...overheating, status: 'RESUELTA' } },
+  })
+  startSession('token-vigente')
+  window.history.replaceState(null, '', '/alertas')
+  render(<App />)
+  const list = await screen.findByRole('list', { name: 'Alertas activas' }, { timeout: 5_000 })
+  expect(within(list).getByText(/Máximo: 112,4 °C \(límite: 105 °C\)/)).toBeVisible()
+
+  // Act
+  await userEvent.click(await within(list).findByRole('button', { name: /Resolver Temperatura de motor alta/ }))
+
+  // Assert
+  expect(fetch).toHaveBeenCalledWith('/api/alerts/a1/resolve', expect.objectContaining({ method: 'PATCH' }))
+})
+
+test('un operador ve las alertas, pero no puede resolverlas', async () => {
+  // Arrange
+  stubApi({
+    '/api/auth/me': { body: { ...user, role: 'OPERATOR' } },
+    '/api/alerts': { body: pageOf(overheating) },
+  })
+  startSession('token-vigente')
+  window.history.replaceState(null, '', '/alertas')
+
+  // Act
+  render(<App />)
+
+  // Assert
+  expect(await screen.findByRole('list', { name: 'Alertas activas' }, { timeout: 5_000 })).toBeVisible()
+  expect(await screen.findByText(user.fullName)).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Resolver/ })).not.toBeInTheDocument()
 })
