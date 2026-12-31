@@ -2,11 +2,11 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
-**Estado:** etapa 2 de 6 terminada. Están listos la autenticación, los usuarios y la gestión de la flota: clientes, establecimientos, lotes, máquinas, operadores y dispositivos. Sigue la telemetría.
+**Estado:** etapa 3 de 6 en curso. Están listos la autenticación, la gestión de la flota y la recepción de telemetría por MQTT. Siguen los estados operativos y el simulador.
 
 ## Stack
 
-Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, Testcontainers y GitHub Actions. En las próximas etapas se suman MQTT, un simulador en Python y el frontend en React.
+Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, Testcontainers y GitHub Actions. En las próximas etapas se suman un simulador en Python y el frontend en React.
 
 ## Cómo ejecutarlo
 
@@ -24,7 +24,7 @@ Requisitos: Java 21 y Docker. Los comandos son para PowerShell.
    $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); (Get-Content .env) -replace '^JWT_SECRET=.*', "JWT_SECRET=$([Convert]::ToBase64String($b))" | Set-Content .env -Encoding ascii
    ```
 
-3. Levantar la base de datos, en el puerto 5433:
+3. Levantar la base de datos (puerto 5433) y el broker MQTT (puerto 1883):
 
    ```powershell
    docker compose up -d --wait
@@ -48,7 +48,7 @@ La documentación de la API queda en <http://localhost:8080/swagger-ui.html>.
 
 ## Tests
 
-Usan una base PostGIS real con Testcontainers, así que Docker tiene que estar corriendo. Desde `backend`:
+Usan una base PostGIS y un broker Mosquitto reales con Testcontainers, así que Docker tiene que estar corriendo. Desde `backend`:
 
 ```powershell
 .\mvnw clean verify
@@ -74,6 +74,31 @@ Usan una base PostGIS real con Testcontainers, así que Docker tiene que estar c
 | GET | `/api/machines/{id}/operator-assignments` | Historial de operadores: todos |
 | GET | `/api/machines/{id}/device-installations` | Historial de dispositivos: todos |
 
+## Telemetría
+
+Los dispositivos publican en `org/{organizationId}/devices/{serialNumber}/telemetry` con QoS 1:
+
+```json
+{
+  "sequenceNumber": 1204,
+  "measuredAt": "2026-12-30T14:05:00Z",
+  "latitude": -33.0441,
+  "longitude": -64.3862,
+  "speedKmh": 8.2,
+  "headingDeg": 92,
+  "engineRpm": 2000,
+  "engineTemperatureC": 88,
+  "fuelRateLph": 19.5,
+  "fuelLevelPct": 64,
+  "implementActive": true,
+  "extras": { "hydraulicPressureBar": 180 }
+}
+```
+
+Solo `sequenceNumber` y `measuredAt` son obligatorios, porque no todas las máquinas tienen los mismos sensores. También se aceptan `altitudeM`, `gpsAccuracyM`, `engineLoadPct`, `engineHours`, `oilPressureBar` y `batteryVoltage`. Las variables poco comunes van en `extras`.
+
+El detalle de esta etapa está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
+
 ## Etapas
 
 1. **Base (lista):** Docker, Flyway, JWT, organizaciones, usuarios y CI.
@@ -89,6 +114,9 @@ Usan una base PostGIS real con Testcontainers, así que Docker tiene que estar c
 - **Aislamiento también en la base:** las claves foráneas incluyen `organization_id`, así que PostgreSQL rechaza relaciones entre organizaciones distintas.
 - **Superficie calculada:** las hectáreas de un lote son una columna generada por PostGIS a partir del polígono. No se pueden cargar a mano ni quedar desactualizadas.
 - **Asignaciones con historial:** cambiar de operador o dispositivo cierra el registro anterior y abre otro. Un índice único parcial garantiza una sola asignación vigente, incluso con solicitudes simultáneas.
+- **Telemetría sin pérdidas ni duplicados:** el backend confirma cada mensaje recién después de guardarlo, y Mosquitto conserva los pendientes si el backend está caído. Los reenvíos se descartan con una clave única.
+- **Datos atrasados:** se atribuyen a la máquina que tenía el dispositivo al momento de medir, y no pisan la última ubicación.
+- **Permisos en el broker:** no hay acceso anónimo. El backend solo puede leer y el simulador solo puede publicar.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.
 - **Limitación conocida:** los tokens duran una hora y no se revocan. Desactivar a un usuario impide nuevos ingresos, pero su token vigente sirve hasta que expira.

@@ -1,0 +1,5 @@
+user agrometry-backend
+topic read org/+/devices/+/telemetry
+
+user agrometry-simulator
+topic write org/+/devices/+/telemetry

@@ -18,5 +18,24 @@ services:
       timeout: 3s
       retries: 20
 
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    restart: unless-stopped
+    command: ["sh", "/mosquitto/setup/start.sh"]
+    environment:
+      MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD:?Definí MQTT_BACKEND_PASSWORD en el archivo .env}
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD:?Definí MQTT_SIMULATOR_PASSWORD en el archivo .env}
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./infra/mosquitto:/mosquitto/setup:ro
+      - mosquitto_data:/mosquitto/data
+    healthcheck:
+      test: ["CMD-SHELL", "mosquitto_sub -i healthcheck -u agrometry-backend -P \"$$MQTT_BACKEND_PASSWORD\" -t org/health/devices/health/telemetry -E -W 3"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
 volumes:
   db_data:
+  mosquitto_data:

@@ -12,6 +12,8 @@ public interface DeviceRepository extends JpaRepository<Device, UUID> {
 
     Optional<Device> findByIdAndOrganizationId(UUID id, UUID organizationId);
 
+    Optional<Device> findByOrganizationIdAndSerialNumberAndActiveTrue(UUID organizationId, String serialNumber);
+
     boolean existsByOrganizationIdAndSerialNumber(UUID organizationId, String serialNumber);
 
     @Query("""

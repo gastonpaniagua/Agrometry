@@ -21,6 +21,12 @@ agrometry:
     secret: ${JWT_SECRET}
     issuer: agrometry
     expiration: 1h
+  mqtt:
+    uri: tcp://${MQTT_HOST:localhost}:${MQTT_PORT:1883}
+    username: agrometry-backend
+    password: ${MQTT_BACKEND_PASSWORD}
+    client-id: ${MQTT_CLIENT_ID:agrometry-backend}
+    topic: org/+/devices/+/telemetry
 
 management:
   endpoints:

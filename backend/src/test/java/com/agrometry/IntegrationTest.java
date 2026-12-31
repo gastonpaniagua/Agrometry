@@ -23,6 +23,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 public abstract class IntegrationTest {
 
     protected static final String PASSWORD = "Cosecha-2026";
+    protected static final String MQTT_BACKEND_PASSWORD = "backend-test";
+    protected static final String MQTT_SIMULATOR_PASSWORD = "simulator-test";
 
     static {
         // Los tests no pasan por main(), que es donde la aplicación fija UTC.

@@ -15,6 +15,7 @@
 	<description>Gestión de flotas y telemetría agrícola</description>
 	<properties>
 		<java.version>21</java.version>
+		<paho.version>1.2.5</paho.version>
 		<springdoc.version>3.3.1</springdoc.version>
 	</properties>
 	<dependencies>
@@ -49,6 +50,11 @@
 		<dependency>
 			<groupId>org.hibernate.orm</groupId>
 			<artifactId>hibernate-spatial</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.eclipse.paho</groupId>
+			<artifactId>org.eclipse.paho.client.mqttv3</artifactId>
+			<version>${paho.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.springdoc</groupId>
