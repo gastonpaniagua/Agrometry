@@ -30,7 +30,13 @@ const offlineMachine: FleetOverview = {
       connectivity: 'SIN_COMUNICACION',
       lastCommunicationAt: '2026-12-30T14:05:00Z',
       location: { latitude: -33.0441, longitude: -64.3862, measuredAt: '2026-12-30T14:05:00Z' },
-      lastMeasurement: { measuredAt: '2026-12-30T14:05:00Z', speedKmh: 8.2 },
+      lastMeasurement: {
+        measuredAt: '2026-12-30T14:05:00Z',
+        speedKmh: 8.2,
+        engineTemperatureC: 88,
+        fuelLevelPct: 58,
+        engineHours: 2478,
+      },
     },
   ],
 }
@@ -74,8 +80,8 @@ test('una máquina sin comunicación conserva visible su último estado operativ
   // Assert
   const list = await screen.findByRole('list', { name: 'Máquinas' }, { timeout: 5_000 })
   const machine = within(list).getByRole('button', { name: /TRACTOR-001/ })
-  expect(within(machine).getByText('Último estado: Trabajando')).toBeVisible()
-  expect(within(machine).getByText('Sin comunicación')).toBeVisible()
+  expect(within(machine).getByText('Último estado: trabajando')).toBeVisible()
+  expect(within(machine).getByText(/^Sin comunicación/)).toBeVisible()
   expect(within(machine).queryByText(/km\/h/)).not.toBeInTheDocument()
   expect(screen.getByText('Trabajando, sin comunicación')).toBeInTheDocument()
 })
@@ -100,6 +106,8 @@ test('un técnico ve la alerta con su valor y límite, y puede resolverla', asyn
   // Arrange
   stubApi({
     '/api/auth/me': { body: { ...user, role: 'TECHNICIAN' } },
+    '/api/fleet/overview': { body: offlineMachine },
+    '/api/fields': { body: pageOf() },
     '/api/alerts': { body: pageOf(overheating) },
     '/api/alerts/a1/resolve': { body: { ...overheating, status: 'RESUELTA' } },
   })
@@ -107,10 +115,10 @@ test('un técnico ve la alerta con su valor y límite, y puede resolverla', asyn
   window.history.replaceState(null, '', '/alertas')
   render(<App />)
   const list = await screen.findByRole('list', { name: 'Alertas activas' }, { timeout: 5_000 })
-  expect(within(list).getByText(/Máximo: 112,4 °C \(límite: 105 °C\)/)).toBeVisible()
+  expect(within(list).getByText('Llegó a 112,4 °C. El límite es 105 °C.')).toBeVisible()
 
   // Act
-  await userEvent.click(await within(list).findByRole('button', { name: /Resolver Temperatura de motor alta/ }))
+  await userEvent.click(await within(list).findByRole('button', { name: /Marcar resuelta: Temperatura de motor alta/ }))
 
   // Assert
   expect(fetch).toHaveBeenCalledWith('/api/alerts/a1/resolve', expect.objectContaining({ method: 'PATCH' }))
@@ -120,6 +128,8 @@ test('un operador ve las alertas, pero no puede resolverlas', async () => {
   // Arrange
   stubApi({
     '/api/auth/me': { body: { ...user, role: 'OPERATOR' } },
+    '/api/fleet/overview': { body: offlineMachine },
+    '/api/fields': { body: pageOf() },
     '/api/alerts': { body: pageOf(overheating) },
   })
   startSession('token-vigente')
@@ -131,7 +141,7 @@ test('un operador ve las alertas, pero no puede resolverlas', async () => {
   // Assert
   expect(await screen.findByRole('list', { name: 'Alertas activas' }, { timeout: 5_000 })).toBeVisible()
   expect(await screen.findByText(user.fullName)).toBeInTheDocument()
-  expect(screen.queryByRole('button', { name: /Resolver/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Marcar resuelta/ })).not.toBeInTheDocument()
 })
 
 test('el marcador del mapa indica la severidad de la alerta', async () => {

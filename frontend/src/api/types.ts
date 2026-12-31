@@ -48,6 +48,9 @@ export interface Field {
 export interface TelemetryEvent {
   measuredAt: string
   speedKmh: number | null
+  engineTemperatureC: number | null
+  fuelLevelPct: number | null
+  engineHours: number | null
 }
 
 export interface MachineStatus {

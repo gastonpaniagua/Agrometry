@@ -1,14 +1,13 @@
 import { useMutation } from '@tanstack/react-query'
-import { Sprout } from 'lucide-react'
 import type { FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { apiFetch } from '@/api/client'
 import type { TokenResponse } from '@/api/types'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LoginScene } from './LoginScene'
 import { startSession, useSession } from './session'
 
 export function LoginPage() {
@@ -32,41 +31,40 @@ export function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-muted p-4">
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <Sprout className="mb-2 size-8 text-primary" aria-hidden="true" />
-          <CardTitle>
-            <h1 className="text-xl">Agrometry</h1>
-          </CardTitle>
-          <CardDescription>Ingresá para ver tu flota</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="grid gap-4" onSubmit={handleSubmit}>
-            {expired && !login.isError && (
-              <Alert>
-                <AlertDescription>Tu sesión venció. Volvé a ingresar.</AlertDescription>
-              </Alert>
-            )}
-            {login.isError && (
-              <Alert variant="destructive">
-                <AlertDescription>{login.error.message}</AlertDescription>
-              </Alert>
-            )}
-            <div className="grid gap-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" name="email" type="email" autoComplete="username" required autoFocus />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="password">Contraseña</Label>
-              <Input id="password" name="password" type="password" autoComplete="current-password" required />
-            </div>
-            <Button type="submit" size="lg" disabled={login.isPending}>
-              {login.isPending ? 'Ingresando…' : 'Ingresar'}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+    <main className="relative flex min-h-svh flex-wrap items-center justify-end overflow-hidden bg-land px-[clamp(16px,8vw,128px)] py-8">
+      <LoginScene />
+      {/* En el celular baja el formulario para que se vea el campo. */}
+      <div aria-hidden="true" className="min-h-[330px] flex-[1_1_440px]" />
+      <form
+        className="relative flex min-w-0 flex-[0_1_400px] flex-col gap-5 rounded-lg bg-card p-8 shadow-[0_6px_24px_rgba(10,20,12,.35)]"
+        onSubmit={handleSubmit}
+      >
+        <div className="flex flex-col gap-1.5">
+          <p className="text-[22px] font-bold text-primary">Agrometry</p>
+          <h1 className="text-3xl leading-tight font-bold">Ingresá para ver tu flota</h1>
+        </div>
+        {expired && !login.isError && (
+          <Alert>
+            <AlertDescription>Tu sesión venció. Volvé a ingresar.</AlertDescription>
+          </Alert>
+        )}
+        {login.isError && (
+          <Alert variant="destructive">
+            <AlertDescription>{login.error.message}</AlertDescription>
+          </Alert>
+        )}
+        <div className="grid gap-1.5">
+          <Label htmlFor="email">Email</Label>
+          <Input id="email" name="email" type="email" autoComplete="username" required autoFocus />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor="password">Contraseña</Label>
+          <Input id="password" name="password" type="password" autoComplete="current-password" required />
+        </div>
+        <Button type="submit" size="lg" disabled={login.isPending}>
+          {login.isPending ? 'Ingresando…' : 'Ingresar'}
+        </Button>
+      </form>
     </main>
   )
 }

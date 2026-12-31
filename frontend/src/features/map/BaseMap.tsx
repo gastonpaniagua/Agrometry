@@ -1,39 +1,84 @@
 import 'leaflet/dist/leaflet.css'
-import { latLngBounds, type LatLngTuple } from 'leaflet'
-import { useEffect, useEffectEvent, type ReactNode } from 'react'
-import { MapContainer, Polygon, TileLayer, Tooltip, useMap } from 'react-leaflet'
+import { latLngBounds, type ControlPosition, type LatLngTuple } from 'leaflet'
+import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
+import {
+  AttributionControl,
+  MapContainer,
+  Polygon,
+  TileLayer,
+  Tooltip,
+  useMap,
+  useMapEvents,
+  ZoomControl,
+} from 'react-leaflet'
 import type { Field } from '@/api/types'
 import { formatNumber } from '@/lib/format'
 import { fieldRings } from './geometry'
 
 const CORDOBA: LatLngTuple = [-32.9, -63.3]
-const MAX_FOCUS_ZOOM = 15
+const MAX_FOCUS_ZOOM = 16
+const FIELD_LABEL_ZOOM = 14
 
-/** Mapa con los lotes de la organización; cada pantalla agrega sus capas. */
-export function BaseMap({ fields, children }: { fields: Field[]; children: ReactNode }) {
+interface Props {
+  fields: Field[]
+  zoomPosition?: ControlPosition
+  children: ReactNode
+}
+
+/** Imagen satelital con los lotes de la organización; ocupa todo su contenedor y cada pantalla agrega sus capas. */
+export function BaseMap({ fields, zoomPosition = 'topright', children }: Props) {
   return (
-    <MapContainer center={CORDOBA} zoom={7} className="min-h-96 flex-1">
+    <MapContainer
+      center={CORDOBA}
+      zoom={7}
+      zoomControl={false}
+      attributionControl={false}
+      className="absolute! inset-0"
+    >
+      <AttributionControl position="bottomleft" prefix={false} />
+      <ZoomControl position={zoomPosition} zoomInTitle="Acercar" zoomOutTitle="Alejar" />
       <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
+        attribution="Imágenes &copy; Esri, Maxar, Earthstar Geographics"
+        maxNativeZoom={17}
         maxZoom={19}
       />
-      {fields.map((field) => (
-        <Polygon
-          key={field.id}
-          positions={fieldRings(field)}
-          pathOptions={{ color: '#3f6212', weight: 2, fillColor: '#84cc16', fillOpacity: 0.15 }}
-        >
-          <Tooltip sticky>
-            {field.establishmentName}, {field.name}
-            {field.currentCrop && ` · ${field.currentCrop}`} · {formatNumber(field.areaHectares)} ha
-          </Tooltip>
-        </Polygon>
-      ))}
+      <FieldLayer fields={fields} />
       <ResizeObserverController />
       {children}
     </MapContainer>
   )
+}
+
+function FieldLayer({ fields }: { fields: Field[] }) {
+  const map = useMap()
+  const [zoom, setZoom] = useState(() => map.getZoom())
+  useMapEvents({ zoomend: () => setZoom(map.getZoom()) })
+  // De lejos los nombres se superponen: ahí aparecen solo al pasar el mouse.
+  const labelled = zoom >= FIELD_LABEL_ZOOM
+
+  return fields.map((field) => {
+    const crop = field.currentCrop ? `, ${field.currentCrop.toLowerCase()}` : ''
+    return (
+      <Polygon
+        key={field.id}
+        positions={fieldRings(field)}
+        pathOptions={{ color: '#ffffff', weight: 3, fillColor: '#6f8f3c', fillOpacity: 0.35 }}
+      >
+        {labelled ? (
+          <Tooltip key="label" permanent direction="center" className="field-label">
+            {field.name}
+            {crop}
+          </Tooltip>
+        ) : (
+          <Tooltip key="hover" sticky className="map-label">
+            {field.establishmentName}, {field.name}
+            {crop}, {formatNumber(field.areaHectares)} ha
+          </Tooltip>
+        )}
+      </Polygon>
+    )
+  })
 }
 
 function ResizeObserverController() {
@@ -54,16 +99,23 @@ interface FitBoundsProps {
   trigger: unknown
   ready: boolean
   scrollIntoView?: boolean
+  /** Deja libre el espacio que tapan los botones de campo y la ficha de la máquina. */
+  withPanel?: boolean
 }
 
-export function FitBounds({ points, trigger, ready, scrollIntoView = false }: FitBoundsProps) {
+export function FitBounds({ points, trigger, ready, scrollIntoView = false, withPanel = false }: FitBoundsProps) {
   const map = useMap()
 
   const fit = useEffectEvent(() => {
     if (points.length > 0) {
-      map.fitBounds(latLngBounds(points), { maxZoom: MAX_FOCUS_ZOOM, padding: [32, 32] })
+      const wide = map.getSize().x >= 900
+      map.fitBounds(latLngBounds(points), {
+        maxZoom: MAX_FOCUS_ZOOM,
+        paddingTopLeft: [32, withPanel ? 88 : 32],
+        paddingBottomRight: withPanel ? (wide ? [368, 32] : [32, 340]) : [32, 32],
+      })
     }
-    // En pantallas chicas el mapa queda debajo del listado.
+    // En pantallas chicas el mapa puede quedar fuera de la vista.
     if (scrollIntoView) {
       map.getContainer().scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     }

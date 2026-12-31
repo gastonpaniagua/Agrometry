@@ -1,110 +1,186 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { activeAlertsQuery, establishmentsQuery, fieldsQuery, fleetOverviewQuery } from '@/api/queries'
-import { Label } from '@/components/ui/label'
-import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
+import type { Alert, Field, FleetOverview, MachineStatus } from '@/api/types'
+import { Page } from '@/components/Page'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Warning } from '@/components/Warning'
+import { BaseMap, FitBounds } from '@/features/map/BaseMap'
+import { fieldAt } from '@/features/map/geometry'
 import { formatTime } from '@/lib/format'
+import { EstablishmentTabs } from './EstablishmentTabs'
 import { FleetFilters } from './FleetFilters'
-import { FleetMap } from './FleetMap'
 import { FleetSummary } from './FleetSummary'
 import { filterMachines, NO_FILTERS } from './filters'
 import { MachineList } from './MachineList'
-import type { MapFocus } from './mapFocus'
+import { MachineMarker } from './MachineMarker'
+import { MachinePanel } from './MachinePanel'
+import { focusPoints, type MapFocus } from './mapFocus'
 
 export default function FleetPage() {
   const overview = useQuery(fleetOverviewQuery)
   const fields = useQuery(fieldsQuery)
-  const establishments = useQuery(establishmentsQuery)
   const alerts = useQuery(activeAlertsQuery)
-  const [filters, setFilters] = useState(NO_FILTERS)
-  const [focus, setFocus] = useState<MapFocus>({ kind: 'fleet' })
 
-  if (!overview.data) {
+  if (!overview.data && overview.isError) {
     return (
-      <main className="grid gap-3 p-3">
-        {overview.isError ? (
-          <Warning>No se pudo cargar la flota: {overview.error.message}.</Warning>
-        ) : (
-          <>
-            <p className="sr-only" role="status">
-              Cargando la flota…
-            </p>
-            <Skeleton className="h-24" />
-            <Skeleton className="h-96" />
-          </>
-        )}
-      </main>
+      <Page>
+        <Warning>No se pudo cargar la flota: {overview.error.message}.</Warning>
+      </Page>
     )
   }
 
-  const machines = filterMachines(overview.data.machines, filters)
-  const selectedMachine =
-    focus.kind === 'machine' ? overview.data.machines.find(({ machineId }) => machineId === focus.id) : undefined
+  // Los lotes y las alertas deciden qué máquina se muestra al entrar.
+  if (!overview.data || fields.isPending || alerts.isPending) {
+    return (
+      <Page>
+        <p className="sr-only" role="status">
+          Cargando la flota…
+        </p>
+        <Skeleton className="h-[560px]" />
+        <Skeleton className="h-24" />
+      </Page>
+    )
+  }
 
   return (
-    <main className="flex min-h-0 flex-1 flex-col gap-3 p-3">
-      {overview.isError && (
-        <Warning>
-          No se pudo actualizar la flota. Los datos son de las {formatTime(overview.dataUpdatedAt)}.
-        </Warning>
-      )}
-      {(fields.isError || establishments.isError) && (
-        <Warning>No se pudieron cargar los lotes o los establecimientos.</Warning>
-      )}
-      {alerts.isError && <Warning>No se pudieron actualizar las alertas.</Warning>}
-      <FleetSummary overview={overview.data} />
-      <div className="grid min-h-0 flex-1 gap-3 lg:grid-cols-[20rem_1fr]">
-        <section
-          aria-label="Listado de máquinas"
-          className="flex min-h-0 flex-col rounded-xl bg-card ring-1 ring-foreground/10"
-        >
-          <div className="grid gap-2 border-b p-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="map-focus">Ver en el mapa</Label>
-              <NativeSelect
-                id="map-focus"
-                className="w-full"
-                value={focus.kind === 'fleet' ? '' : focus.id}
-                onChange={({ target }) =>
-                  setFocus(target.value ? { kind: 'establishment', id: target.value } : { kind: 'fleet' })
-                }
-              >
-                <NativeSelectOption value="">Toda la flota</NativeSelectOption>
-                {selectedMachine && (
-                  <NativeSelectOption value={selectedMachine.machineId}>
-                    {selectedMachine.machineCode}
-                  </NativeSelectOption>
-                )}
-                {establishments.data?.map(({ id, name, clientName }) => (
-                  <NativeSelectOption key={id} value={id}>
-                    {name} ({clientName})
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </div>
-            <FleetFilters filters={filters} onChange={setFilters} />
-          </div>
-          <div className="min-h-0 overflow-y-auto">
-            <MachineList
-              machines={machines}
-              alerts={alerts.data ?? []}
-              updatedAt={overview.dataUpdatedAt}
-              selectedId={selectedMachine?.machineId ?? null}
-              onSelect={(id) => setFocus({ kind: 'machine', id })}
-            />
-          </div>
-        </section>
-        <FleetMap
-          fields={fields.data ?? []}
-          machines={machines}
-          alerts={alerts.data ?? []}
-          updatedAt={overview.dataUpdatedAt}
-          focus={focus}
-          ready={!fields.isPending}
-        />
+    <main className="flex flex-1 flex-col">
+      <h1 className="sr-only">Flota</h1>
+      <div className="grid gap-2 px-4 not-empty:py-3">
+        {overview.isError && (
+          <Warning>
+            No se pudo actualizar la flota. Los datos son de las {formatTime(overview.dataUpdatedAt)}.
+          </Warning>
+        )}
+        {fields.isError && <Warning>No se pudieron cargar los lotes.</Warning>}
+        {alerts.isError && <Warning>No se pudieron actualizar las alertas.</Warning>}
       </div>
+      <LiveFleet
+        overview={overview.data}
+        fields={fields.data ?? []}
+        alerts={alerts.data ?? []}
+        updatedAt={overview.dataUpdatedAt}
+      />
     </main>
+  )
+}
+
+interface LiveFleetProps {
+  overview: FleetOverview
+  fields: Field[]
+  alerts: Alert[]
+  updatedAt: number
+}
+
+function LiveFleet({ overview, fields, alerts, updatedAt }: LiveFleetProps) {
+  const establishments = useQuery(establishmentsQuery)
+  const [filters, setFilters] = useState(NO_FILTERS)
+  // Se elige una sola vez: una alerta nueva no debe cambiar la máquina que está mirando el usuario.
+  const [selectedId, setSelectedId] = useState(() => mostUrgent(overview.machines, alerts)?.machineId ?? null)
+  const [focus, setFocus] = useState<MapFocus>(() => {
+    const selected = overview.machines.find(({ machineId }) => machineId === selectedId)
+    const id = establishmentOf(selected, fields)
+    return id ? { kind: 'establishment', id } : { kind: 'fleet' }
+  })
+
+  const machines = filterMachines(overview.machines, filters)
+  const selected = overview.machines.find(({ machineId }) => machineId === selectedId)
+
+  function selectMachine(id: string) {
+    setSelectedId(id)
+    if (overview.machines.find(({ machineId }) => machineId === id)?.location) {
+      setFocus({ kind: 'machine', id })
+    }
+  }
+
+  function showEstablishment(id: string | null) {
+    setFocus(id ? { kind: 'establishment', id } : { kind: 'fleet' })
+    if (id && establishmentOf(selected, fields) !== id) {
+      const inside = machines.filter((machine) => establishmentOf(machine, fields) === id)
+      setSelectedId((current) => mostUrgent(inside, alerts)?.machineId ?? current)
+    }
+  }
+
+  return (
+    <>
+      <div className="relative isolate min-h-[680px] flex-1 overflow-hidden bg-land max-sm:[&_.leaflet-control-zoom]:hidden sm:min-h-[560px]">
+        <BaseMap fields={fields} zoomPosition="bottomleft">
+          {machines.map((machine) => (
+            <MachineMarker
+              key={machine.machineId}
+              machine={machine}
+              alerts={alerts}
+              selected={machine.machineId === selectedId}
+              onSelect={setSelectedId}
+            />
+          ))}
+          <FitBounds
+            points={focusPoints(focus, fields, machines)}
+            trigger={focus}
+            ready
+            scrollIntoView={focus.kind === 'machine'}
+            withPanel
+          />
+        </BaseMap>
+        <EstablishmentTabs
+          establishments={establishments.data ?? []}
+          machineCounts={countByEstablishment(overview.machines, fields)}
+          totalMachines={overview.totalMachines}
+          activeId={activeEstablishment(focus, overview.machines, fields)}
+          onChange={showEstablishment}
+        />
+        {selected && (
+          <MachinePanel
+            machine={selected}
+            alerts={alerts.filter(({ machineId }) => machineId === selected.machineId)}
+            fields={fields}
+            updatedAt={updatedAt}
+          />
+        )}
+      </div>
+      <section aria-label="Todas las máquinas" className="flex flex-col gap-2.5 px-4 pt-3.5 pb-4">
+        {establishments.isError && <Warning>No se pudieron cargar los establecimientos.</Warning>}
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-2">
+          <FleetSummary overview={overview} />
+          <FleetFilters filters={filters} onChange={setFilters} />
+        </div>
+        <MachineList
+          machines={machines}
+          alerts={alerts}
+          fields={fields}
+          updatedAt={updatedAt}
+          selectedId={selectedId}
+          onSelect={selectMachine}
+        />
+      </section>
+    </>
+  )
+}
+
+const establishmentOf = (machine: MachineStatus | undefined, fields: Field[]) =>
+  machine && fieldAt(machine.location, fields)?.establishmentId
+
+/** La primera con una alerta crítica; si no hay, con cualquier alerta; si no, la primera de la lista. */
+function mostUrgent(machines: MachineStatus[], alerts: Alert[]): MachineStatus | undefined {
+  const hasAlert = (candidates: Alert[]) =>
+    machines.find(({ machineId }) => candidates.some((alert) => alert.machineId === machineId))
+  return hasAlert(alerts.filter(({ severity }) => severity === 'CRITICA')) ?? hasAlert(alerts) ?? machines[0]
+}
+
+function countByEstablishment(machines: MachineStatus[], fields: Field[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const machine of machines) {
+    const id = establishmentOf(machine, fields)
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return counts
+}
+
+function activeEstablishment(focus: MapFocus, machines: MachineStatus[], fields: Field[]) {
+  if (focus.kind === 'fleet') return null
+  if (focus.kind === 'establishment') return focus.id
+  return establishmentOf(
+    machines.find(({ machineId }) => machineId === focus.id),
+    fields,
   )
 }

@@ -4,8 +4,8 @@ import { formatDateTime, formatNumber } from '@/lib/format'
 import { chartRows } from './chartData'
 import { TelemetryChart, type ChartSeries } from './TelemetryChart'
 
-const MAIN_COLOR = '#4a3aa7'
-const MAXIMUM_COLOR = '#e34948'
+const MAIN_COLOR = '#166534'
+const MAXIMUM_COLOR = '#b45309'
 
 const CHARTS: { title: string; unit: string; series: ChartSeries[]; domain?: [number, number] }[] = [
   { title: 'Velocidad', unit: 'km/h', series: [{ key: 'speedKmh', label: 'Promedio', color: MAIN_COLOR }] },
@@ -31,24 +31,32 @@ interface Props {
   series: TelemetrySeries
   from: number
   to: number
+  temperatureLimit: number | null
 }
 
-export function TelemetryCharts({ series, from, to }: Props) {
+export function TelemetryCharts({ series, from, to, temperatureLimit }: Props) {
   const rows = useMemo(() => chartRows(series.points), [series.points])
   const [tableOpen, setTableOpen] = useState(false)
 
   return (
-    <section aria-label="Gráficos" className="grid gap-3">
-      <div className="grid gap-3 lg:grid-cols-2">
+    <section aria-label="Gráficos" className="grid gap-5">
+      <div className="grid gap-5 lg:grid-cols-2">
         {CHARTS.map((chart) => (
-          <TelemetryChart key={chart.title} {...chart} rows={rows} from={from} to={to} />
+          <TelemetryChart
+            key={chart.title}
+            {...chart}
+            rows={rows}
+            from={from}
+            to={to}
+            limit={chart.series.some(({ key }) => key === 'engineTemperatureC') ? temperatureLimit : null}
+          />
         ))}
       </div>
       <details
-        className="rounded-xl bg-card p-3 text-sm ring-1 ring-foreground/10"
+        className="rounded-lg bg-card px-5 py-4"
         onToggle={(event) => setTableOpen(event.currentTarget.open)}
       >
-        <summary className="cursor-pointer">Ver los datos en una tabla (un valor cada {series.intervalSeconds} s)</summary>
+        <summary className="cursor-pointer font-semibold">Ver los datos en una tabla (un valor cada {series.intervalSeconds} s)</summary>
         {tableOpen && <SeriesTable series={series} />}
       </details>
     </section>

@@ -9,6 +9,15 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 }
 
+globalThis.matchMedia = (query) =>
+  Object.assign(new EventTarget(), {
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+  })
+
 afterEach(() => {
   cleanup()
   closeSession()

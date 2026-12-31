@@ -16,8 +16,7 @@ export function RangePicker({ range, onChange }: Props) {
       {Object.entries(PRESETS).map(([preset, hours]) => (
         <Button
           key={preset}
-          size="sm"
-          variant={range === preset ? 'default' : 'outline'}
+          variant={range === preset ? 'highlight' : 'outline'}
           aria-pressed={range === preset}
           onClick={() => onChange(preset)}
         >
@@ -27,7 +26,7 @@ export function RangePicker({ range, onChange }: Props) {
       <Input
         type="date"
         aria-label="Día completo"
-        className="h-7 w-auto"
+        className={`w-auto font-semibold ${isPreset(range) ? '' : 'border-highlight bg-highlight'}`}
         max={today}
         value={isPreset(range) ? '' : range}
         onChange={({ target }) => target.value && onChange(target.value)}

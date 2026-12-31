@@ -1,6 +1,6 @@
 import type { AlertSeverity } from '@/api/types'
 
-const BASE = 'grid size-4 place-items-center rounded-full border text-[0.625rem] leading-none font-bold'
+const BASE = 'grid size-5 place-items-center rounded-full border-2 text-xs leading-none font-bold'
 
 /** Clases en lugar de un componente: Leaflet arma los marcadores con HTML, no con React. */
 export const ALERT_BADGE_CLASSES: Record<AlertSeverity, string> = {

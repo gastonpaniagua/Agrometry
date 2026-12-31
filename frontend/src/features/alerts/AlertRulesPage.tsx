@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { alertRulesQuery, currentUserQuery, fleetOverviewQuery } from '@/api/queries'
 import { canManageFleet } from '@/auth/permissions'
+import { BackLink } from '@/components/BackLink'
+import { Page } from '@/components/Page'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -17,41 +17,44 @@ export default function AlertRulesPage() {
   const { data: user } = useQuery(currentUserQuery)
 
   return (
-    <main className="grid content-start gap-3 p-3 lg:overflow-y-auto">
-      <Link
-        to="/alertas"
-        className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" aria-hidden="true" />
-        Volver a las alertas
-      </Link>
-      <div className="grid gap-1">
-        <h1 className="text-xl font-semibold">Reglas de alerta</h1>
-        <p className="text-sm text-muted-foreground">
-          Los valores iniciales son orientativos. Ajustalos según el manual de cada máquina.
-        </p>
-      </div>
-      <div className="grid w-fit gap-1.5">
-        <Label htmlFor="rule-scope">Aplicar a</Label>
-        <NativeSelect id="rule-scope" value={machineId} onChange={({ target }) => setMachineId(target.value)}>
-          <NativeSelectOption value="">Toda la flota</NativeSelectOption>
-          {overview?.machines.map((machine) => (
-            <NativeSelectOption key={machine.machineId} value={machine.machineId}>
-              {machine.machineCode}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+    <Page>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="flex flex-col gap-1">
+          <BackLink to="/alertas">Volver a las alertas</BackLink>
+          <h1 className="text-3xl leading-tight font-bold">Reglas de alerta</h1>
+          <p className="text-muted-foreground">
+            Los valores iniciales son orientativos. Ajustalos según el manual de cada máquina.
+          </p>
+        </div>
+        <div className="grid w-[280px] max-w-full gap-1.5">
+          <Label htmlFor="rule-scope">Aplicar a</Label>
+          <NativeSelect
+            id="rule-scope"
+            className="w-full"
+            value={machineId}
+            onChange={({ target }) => setMachineId(target.value)}
+          >
+            <NativeSelectOption value="">Toda la flota</NativeSelectOption>
+            {overview?.machines.map((machine) => (
+              <NativeSelectOption key={machine.machineId} value={machine.machineId}>
+                {machine.machineCode}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </div>
       </div>
       {rules.isError && <Warning>No se pudieron cargar las reglas: {rules.error.message}.</Warning>}
       {rules.isPending && <Skeleton className="h-64" />}
-      {rules.data?.map((rule) => (
-        <AlertRuleForm
-          key={`${machineId}-${rule.type}`}
-          rule={rule}
-          machineId={machineId}
-          readOnly={!canManageFleet(user)}
-        />
-      ))}
-    </main>
+      <div className="flex flex-col gap-3">
+        {rules.data?.map((rule) => (
+          <AlertRuleForm
+            key={`${machineId}-${rule.type}`}
+            rule={rule}
+            machineId={machineId}
+            readOnly={!canManageFleet(user)}
+          />
+        ))}
+      </div>
+    </Page>
   )
 }

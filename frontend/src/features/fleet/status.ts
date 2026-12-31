@@ -1,4 +1,5 @@
 import type { MachineStatus, MachineType, OperationalStatus } from '@/api/types'
+import { formatNumber } from '@/lib/format'
 
 export const STATUS_INFO: Record<OperationalStatus, { label: string; letter: string; color: string }> = {
   TRABAJANDO: { label: 'Trabajando', letter: 'T', color: '#15803d' },
@@ -32,3 +33,10 @@ export const MACHINE_TYPE_LABELS: Record<MachineType, string> = {
   TRUCK: 'Camión',
   OTHER: 'Otra',
 }
+
+export const reading = (value: number | null | undefined, unit: string) =>
+  value == null ? 'Sin dato' : `${formatNumber(value)} ${unit}`
+
+/** Velocidad y temperatura cambian todo el tiempo: sin señal, el último valor no describe el presente. */
+export const liveReading = (machine: MachineStatus, value: number | null | undefined, unit: string) =>
+  reading(machine.connectivity === 'EN_LINEA' ? value : null, unit)

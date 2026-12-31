@@ -1,48 +1,81 @@
 import { useQuery } from '@tanstack/react-query'
-import { Bell, LogOut, Sprout } from 'lucide-react'
-import { Suspense } from 'react'
-import { Link, NavLink, Outlet } from 'react-router'
+import { Suspense, type ReactNode } from 'react'
+import { Link, Outlet, useLocation } from 'react-router'
 import { activeAlertsQuery, currentUserQuery } from '@/api/queries'
 import { closeSession } from '@/auth/session'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { formatShortTime } from '@/lib/format'
 
 export function AppLayout() {
   const { data: user } = useQuery(currentUserQuery)
-  const { data: alerts } = useQuery(activeAlertsQuery)
+  const { data: alerts, dataUpdatedAt } = useQuery(activeAlertsQuery)
+  const { pathname } = useLocation()
 
   return (
-    <div className="flex min-h-svh flex-col bg-muted lg:h-svh">
-      <header className="flex items-center gap-3 border-b bg-card px-4 py-2.5">
-        <Link to="/" className="flex items-center gap-2 font-semibold">
-          <Sprout className="size-5 text-primary" aria-hidden="true" />
+    <div className="flex min-h-svh flex-col">
+      <header className="flex flex-wrap items-center gap-x-2 gap-y-1 bg-foreground px-4 py-2 text-background sm:gap-x-7 sm:px-6">
+        <Link to="/" className="text-[22px] font-bold">
           Agrometry
         </Link>
-        {user && <span className="truncate text-sm text-muted-foreground">{user.organizationName}</span>}
-        <div className="ml-auto flex items-center gap-3">
-          <NavLink
+        <nav aria-label="Principal" className="flex flex-wrap gap-x-1">
+          <NavItem to="/" active={pathname === '/' || pathname.startsWith('/maquinas')}>
+            Flota
+          </NavItem>
+          <NavItem
             to="/alertas"
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm outline-none hover:bg-muted focus-visible:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium"
+            active={pathname.startsWith('/alertas')}
+            badge={
+              alerts &&
+              alerts.length > 0 && (
+                <span className="rounded-[10px] bg-[#c81e1e] px-2 py-px text-sm font-bold text-white tabular-nums">
+                  {alerts.length}
+                  <span className="sr-only"> activas</span>
+                </span>
+              )
+            }
           >
-            <Bell className="size-4" aria-hidden="true" />
             Alertas
-            {alerts && alerts.length > 0 && (
-              <Badge variant="destructive" className="tabular-nums">
-                {alerts.length}
-                <span className="sr-only">activas</span>
-              </Badge>
-            )}
-          </NavLink>
-          {user && <span className="hidden text-sm sm:inline">{user.fullName}</span>}
-          <Button variant="outline" size="sm" onClick={closeSession}>
-            <LogOut aria-hidden="true" />
+          </NavItem>
+        </nav>
+        <div className="ml-auto flex flex-wrap items-center gap-x-4 text-[15px] text-[#cfd9d0]">
+          {user && (
+            <span className="max-sm:hidden">
+              {user.organizationName}
+              {dataUpdatedAt > 0 && `, actualizado ${formatShortTime(dataUpdatedAt)}`}
+            </span>
+          )}
+          {user && <span className="max-lg:hidden">{user.fullName}</span>}
+          <button
+            type="button"
+            onClick={closeSession}
+            className="min-h-11 cursor-pointer rounded-md px-2 font-semibold text-white hover:underline"
+          >
             Salir
-          </Button>
+          </button>
         </div>
       </header>
-      <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Cargando…</p>}>
+      <Suspense fallback={<p className="p-6 text-muted-foreground">Cargando…</p>}>
         <Outlet />
       </Suspense>
     </div>
+  )
+}
+
+interface NavItemProps {
+  to: string
+  active: boolean
+  badge?: ReactNode
+  children: string
+}
+
+function NavItem({ to, active, badge, children }: NavItemProps) {
+  return (
+    <Link
+      to={to}
+      aria-current={active ? 'page' : undefined}
+      className={`flex min-h-11 items-center gap-2 px-2 sm:px-3 ${active ? 'font-semibold text-white' : 'text-[#cfd9d0] hover:text-white'}`}
+    >
+      <span className={active ? 'underline decoration-3 underline-offset-8' : ''}>{children}</span>
+      {badge}
+    </Link>
   )
 }

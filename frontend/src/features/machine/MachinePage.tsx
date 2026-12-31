@@ -1,17 +1,23 @@
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { useParams, useSearchParams } from 'react-router'
 import { ApiError } from '@/api/client'
-import { activeAlertsQuery, fieldsQuery, machineActivityQuery, machineQuery, machineStatusQuery } from '@/api/queries'
-import type { Machine, MachineStatus } from '@/api/types'
+import {
+  activeAlertsQuery,
+  alertRulesQuery,
+  fieldsQuery,
+  machineActivityQuery,
+  machineQuery,
+  machineStatusQuery,
+} from '@/api/queries'
+import type { Machine } from '@/api/types'
+import { BackLink } from '@/components/BackLink'
+import { Page } from '@/components/Page'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Warning } from '@/components/Warning'
-import { AlertList } from '@/features/alerts/AlertList'
-import { MachineBadges } from '@/features/fleet/MachineBadges'
-import { MachineActivity } from '@/features/fleet/MachineList'
 import { MACHINE_TYPE_LABELS } from '@/features/fleet/status'
-import { formatNumber, formatTime } from '@/lib/format'
+import { formatTime } from '@/lib/format'
 import { isLive, parseRange } from '@/lib/timeRange'
+import { CurrentStatus } from './CurrentStatus'
 import { RangePicker } from './RangePicker'
 import { TelemetryCharts } from './TelemetryCharts'
 import { TrackMap } from './TrackMap'
@@ -30,104 +36,91 @@ function MachineDetail({ machineId }: { machineId: string }) {
   const activity = useQuery(machineActivityQuery(machineId, range))
   const fields = useQuery(fieldsQuery)
   const alerts = useQuery(activeAlertsQuery)
+  const rules = useQuery(alertRulesQuery(machineId))
 
   if (machine.isError) {
     // Un identificador mal escrito en la URL devuelve 400 y para el usuario es lo mismo.
     const notFound = machine.error instanceof ApiError && [400, 404].includes(machine.error.status)
     return (
-      <main className="grid gap-3 p-3">
-        <BackLink />
+      <Page>
+        <BackLink to="/">Volver al mapa</BackLink>
         <Warning>
           {notFound ? 'No encontramos esa máquina.' : `No se pudo cargar la máquina: ${machine.error.message}.`}
         </Warning>
-      </main>
+      </Page>
     )
   }
 
   const machineAlerts = alerts.data?.filter((alert) => alert.machineId === machineId) ?? []
   const showsPresent = !status.data || isLive(range, status.dataUpdatedAt)
+  const temperatureRule = rules.data?.find(({ type }) => type === 'TEMPERATURA_MOTOR')
+  const fading = `transition-opacity ${activity.isPlaceholderData ? 'opacity-50' : ''}`
 
   return (
-    <main className="grid content-start gap-3 p-3 lg:overflow-y-auto">
-      <BackLink />
-      {machine.data && <MachineHeader machine={machine.data} status={status.data} updatedAt={status.dataUpdatedAt} />}
+    <Page>
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+        <div className="flex min-h-[92px] flex-col gap-1">
+          <BackLink to="/">Volver al mapa</BackLink>
+          {machine.data && (
+            <>
+              <h1 className="text-3xl leading-tight font-bold break-words">{machine.data.code}</h1>
+              <p className="text-muted-foreground">{describeMachine(machine.data)}</p>
+            </>
+          )}
+        </div>
+        <RangePicker range={range} onChange={(periodo) => setSearchParams({ periodo }, { replace: true })} />
+      </div>
       {alerts.isError && <Warning>No se pudieron actualizar las alertas.</Warning>}
-      {machineAlerts.length > 0 && (
-        <AlertList label="Alertas activas de la máquina" alerts={machineAlerts} updatedAt={alerts.dataUpdatedAt} />
-      )}
-      <RangePicker
-        range={range}
-        onChange={(periodo) => setSearchParams({ periodo }, { replace: true })}
-      />
       {(status.isError || activity.isError) && (
         <Warning>
           No se pudieron actualizar los datos.
           {activity.data && ` Los que ves son de las ${formatTime(activity.dataUpdatedAt)}.`}
         </Warning>
       )}
-      {activity.data ? (
-        <div className={`grid gap-3 transition-opacity ${activity.isPlaceholderData ? 'opacity-50' : ''}`}>
-          {activity.data.track.length === 0 && activity.data.series.points.length === 0 && (
-            <p role="status" className="rounded-xl bg-card p-3 text-sm ring-1 ring-foreground/10">
-              La máquina no registró datos en este período.
-            </p>
-          )}
+      {activity.data?.track.length === 0 && activity.data.series.points.length === 0 && (
+        <p role="status" className="rounded-lg bg-card px-5 py-4">
+          La máquina no registró datos en este período.
+        </p>
+      )}
+      <div className="flex flex-col gap-5 lg:flex-row">
+        {activity.data ? (
           <TrackMap
+            className={`min-w-0 lg:flex-[999_1_520px] ${fading}`}
             fields={fields.data ?? []}
             track={activity.data.track}
             machine={showsPresent ? (status.data ?? null) : null}
             alerts={machineAlerts}
-            updatedAt={status.dataUpdatedAt}
             range={range}
             ready={!activity.isPlaceholderData}
           />
-          <TelemetryCharts series={activity.data.series} from={activity.data.from} to={activity.data.to} />
-        </div>
-      ) : (
-        !activity.isError && <Skeleton className="h-[28rem]" />
-      )}
-    </main>
-  )
-}
-
-function BackLink() {
-  return (
-    <Link to="/" className="flex w-fit items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
-      <ArrowLeft className="size-4" aria-hidden="true" />
-      Volver a la flota
-    </Link>
-  )
-}
-
-interface HeaderProps {
-  machine: Machine
-  status: MachineStatus | undefined
-  updatedAt: number
-}
-
-function MachineHeader({ machine, status, updatedAt }: HeaderProps) {
-  const description = [
-    MACHINE_TYPE_LABELS[machine.type],
-    `${machine.brand} ${machine.model}`,
-    machine.manufactureYear,
-    machine.workingWidthM && `${formatNumber(machine.workingWidthM)} m de labor`,
-  ]
-  return (
-    <section
-      aria-label="Datos de la máquina"
-      className="flex flex-wrap items-start justify-between gap-3 rounded-xl bg-card p-3 ring-1 ring-foreground/10"
-    >
-      <div className="grid gap-0.5">
-        <h1 className="text-xl font-semibold">{machine.code}</h1>
-        <p className="text-sm text-muted-foreground">{description.filter(Boolean).join(' · ')}</p>
-        <p className="text-sm">Operador: {machine.currentOperator?.operatorName ?? 'sin asignar'}</p>
+        ) : (
+          !activity.isError && <Skeleton className="h-[470px] lg:flex-[999_1_520px]" />
+        )}
+        {status.data && (
+          <CurrentStatus
+            machine={status.data}
+            workingWidthM={machine.data?.workingWidthM ?? null}
+            alerts={machineAlerts}
+            fields={fields.data ?? []}
+            updatedAt={status.dataUpdatedAt}
+          />
+        )}
       </div>
-      {status && (
-        <div className="grid gap-1.5">
-          <MachineBadges machine={status} />
-          <MachineActivity machine={status} updatedAt={updatedAt} />
+      {activity.data && (
+        <div className={fading}>
+          <TelemetryCharts
+            series={activity.data.series}
+            from={activity.data.from}
+            to={activity.data.to}
+            temperatureLimit={temperatureRule?.enabled ? temperatureRule.threshold : null}
+          />
         </div>
       )}
-    </section>
+    </Page>
   )
+}
+
+function describeMachine({ type, brand, model, manufactureYear, currentOperator }: Machine): string {
+  const description = [MACHINE_TYPE_LABELS[type], `${brand} ${model}`, manufactureYear].filter(Boolean).join(', ')
+  return `${description}. ${currentOperator ? `Opera ${currentOperator.operatorName}` : 'Sin operador asignado'}.`
 }

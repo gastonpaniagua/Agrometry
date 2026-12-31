@@ -1,6 +1,6 @@
 import { latLng, type LatLng, type LatLngTuple } from 'leaflet'
 import { useMemo, useState } from 'react'
-import { CircleMarker, Polyline, Tooltip } from 'react-leaflet'
+import { CircleMarker, Pane, Polyline, Tooltip } from 'react-leaflet'
 import type { Alert, Field, MachineStatus, TrackPoint } from '@/api/types'
 import { MachineMarker } from '@/features/fleet/MachineMarker'
 import { statusInfo } from '@/features/fleet/status'
@@ -12,17 +12,17 @@ import { trackLines } from './trackLines'
 const position = ({ latitude, longitude }: TrackPoint): LatLngTuple => [latitude, longitude]
 
 interface Props {
+  className: string
   fields: Field[]
   track: TrackPoint[]
   /** Se omite al mirar un día pasado, cuando la posición actual no corresponde al recorrido. */
   machine: MachineStatus | null
   alerts: Alert[]
-  updatedAt: number
   range: string
   ready: boolean
 }
 
-export function TrackMap({ fields, track, machine, alerts, updatedAt, range, ready }: Props) {
+export function TrackMap({ className, fields, track, machine, alerts, range, ready }: Props) {
   const lines = useMemo(() => trackLines(track), [track])
   const start = track.at(0)
   const end = track.at(-1)
@@ -34,15 +34,26 @@ export function TrackMap({ fields, track, machine, alerts, updatedAt, range, rea
   return (
     <section
       aria-label="Recorrido"
-      className="flex min-h-[28rem] flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
+      className={`relative isolate min-h-[470px] overflow-hidden rounded-lg bg-land ${className}`}
     >
       <BaseMap fields={fields}>
+        {/* Borde blanco debajo de todas las líneas, para que se distingan sobre la imagen satelital. */}
         {lines.map((line) => (
-          <TrackLine key={line[0].measuredAt} line={line} />
+          <Polyline
+            key={line[0].measuredAt}
+            positions={line.map(position)}
+            pathOptions={{ color: '#ffffff', weight: 11 }}
+            interactive={false}
+          />
         ))}
+        <Pane name="track" style={{ zIndex: 450 }}>
+          {lines.map((line) => (
+            <TrackLine key={line[0].measuredAt} line={line} />
+          ))}
+        </Pane>
         {start && <TrackEnd point={start} label="Inicio" />}
         {end && !machine && <TrackEnd point={end} label="Fin" />}
-        {machine && <MachineMarker machine={machine} alerts={alerts} updatedAt={updatedAt} />}
+        {machine && <MachineMarker machine={machine} alerts={alerts} selected />}
         <FitBounds points={points} trigger={range} ready={ready} />
       </BaseMap>
       <StatusLegend />
@@ -55,9 +66,9 @@ function TrackEnd({ point, label }: { point: TrackPoint; label: string }) {
     <CircleMarker
       center={position(point)}
       radius={6}
-      pathOptions={{ color: '#171717', weight: 2, fillColor: '#ffffff', fillOpacity: 1 }}
+      pathOptions={{ color: '#16241b', weight: 2, fillColor: '#ffffff', fillOpacity: 1 }}
     >
-      <Tooltip>
+      <Tooltip className="map-label">
         {label}: {formatDateTime(point.measuredAt)}
       </Tooltip>
     </CircleMarker>
@@ -72,12 +83,12 @@ function TrackLine({ line }: { line: TrackPoint[] }) {
   return (
     <Polyline
       positions={line.map(position)}
-      pathOptions={{ color, weight: 4 }}
+      pathOptions={{ color, weight: 6 }}
       eventHandlers={{ mousemove: ({ latlng }) => setHovered(nearestPoint(line, latlng)) }}
     >
-      <Tooltip sticky>
+      <Tooltip sticky className="map-label">
         {label}
-        {hovered.speedKmh != null && ` · ${formatNumber(hovered.speedKmh)} km/h`}
+        {hovered.speedKmh != null && `, ${formatNumber(hovered.speedKmh)} km/h`}
         <br />
         {formatDateTime(hovered.measuredAt)}
       </Tooltip>
