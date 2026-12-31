@@ -1,5 +1,6 @@
 package com.agrometry;
 
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,6 +56,10 @@ public abstract class IntegrationTest {
         return mockMvc.perform(authorized(json(post("/api/users"), """
                 {"fullName": "Juan Operador", "email": "%s", "password": "%s", "role": "%s"}
                 """.formatted(email, PASSWORD, role)), token));
+    }
+
+    protected String organizationIdOf(String token) throws Exception {
+        return read(mockMvc.perform(authorized(get("/api/auth/me"), token)), "$.organizationId");
     }
 
     protected static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

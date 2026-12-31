@@ -2,7 +2,7 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
-**Estado:** etapa 1 de 6. Están listos el registro de organizaciones, la autenticación con JWT y la gestión de usuarios.
+**Estado:** etapa 2 de 6. Están listos la autenticación, los usuarios, y la gestión de clientes, establecimientos y lotes. Siguen máquinas, operadores y dispositivos.
 
 ## Stack
 
@@ -55,6 +55,9 @@ Usan una base PostGIS real con Testcontainers, así que Docker tiene que estar c
 | GET | `/api/auth/me` | Autenticado |
 | GET, POST | `/api/users` | Administrador |
 | GET, PUT | `/api/users/{id}` | Administrador |
+| GET, POST, PUT | `/api/clients` | Consulta: todos. Cambios: administrador y gerente |
+| GET, POST, PUT | `/api/establishments` | Igual. Se filtra con `clientId` |
+| GET, POST, PUT | `/api/fields` | Igual. Se filtra con `establishmentId`; el límite va en GeoJSON |
 
 ## Etapas
 
@@ -68,6 +71,8 @@ Usan una base PostGIS real con Testcontainers, así que Docker tiene que estar c
 ## Decisiones técnicas
 
 - **Aislamiento entre organizaciones:** el `organizationId` sale siempre del token firmado. Un recurso de otra organización devuelve 404.
+- **Aislamiento también en la base:** las claves foráneas incluyen `organization_id`, así que PostgreSQL rechaza relaciones entre organizaciones distintas.
+- **Superficie calculada:** las hectáreas de un lote son una columna generada por PostGIS a partir del polígono. No se pueden cargar a mano ni quedar desactualizadas.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.
 - **Limitación conocida:** los tokens duran una hora y no se revocan. Desactivar a un usuario impide nuevos ingresos, pero su token vigente sirve hasta que expira.

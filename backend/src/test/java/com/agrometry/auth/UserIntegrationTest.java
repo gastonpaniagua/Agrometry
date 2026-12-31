@@ -85,8 +85,4 @@ class UserIntegrationTest extends IntegrationTest {
         User created = userRepository.findByEmail(email).orElseThrow();
         assertThat(created.getOrganization().getId()).hasToString(ownOrganizationId);
     }
-
-    private String organizationIdOf(String token) throws Exception {
-        return read(mockMvc.perform(authorized(get("/api/auth/me"), token)), "$.organizationId");
-    }
 }
