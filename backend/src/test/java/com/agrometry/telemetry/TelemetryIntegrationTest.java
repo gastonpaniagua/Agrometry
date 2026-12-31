@@ -13,7 +13,7 @@ import java.time.temporal.ChronoUnit;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-abstract class TelemetryIntegrationTest extends IntegrationTest {
+public abstract class TelemetryIntegrationTest extends IntegrationTest {
 
     protected static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MILLIS);
 

@@ -1,11 +1,13 @@
 package com.agrometry.telemetry.repository;
 
 import com.agrometry.telemetry.dto.TelemetryPayload;
+import com.agrometry.telemetry.event.MachineWentOfflineEvent;
 import com.agrometry.telemetry.model.OperationalStatus;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -72,10 +74,11 @@ public class TelemetryRepository {
     /**
      * Solo avanza en el tiempo: un dato atrasado no pisa la última medición, la ubicación ni el estado.
      * Un mensaje sin ubicación o sin estado determinable conserva los últimos conocidos.
+     * Devuelve false si ya había una medición más nueva.
      */
-    public void updateLatestMeasurement(
+    public boolean updateLatestMeasurement(
             UUID organizationId, UUID machineId, long eventId, TelemetryPayload payload, OperationalStatus status) {
-        jdbcClient.sql("""
+        return jdbcClient.sql("""
                 INSERT INTO machine_status AS current (
                     machine_id, organization_id, last_event_id, last_measured_at, location, location_measured_at,
                     operational_status, operational_status_measured_at)
@@ -100,6 +103,7 @@ public class TelemetryRepository {
                         THEN EXCLUDED.operational_status ELSE current.operational_status END,
                     operational_status_measured_at = GREATEST(
                         current.operational_status_measured_at, EXCLUDED.operational_status_measured_at)
+                RETURNING last_event_id = :eventId
                 """.formatted(POINT))
                 .param("machineId", machineId)
                 .param("organizationId", organizationId)
@@ -108,7 +112,8 @@ public class TelemetryRepository {
                 .param("longitude", toDouble(payload.longitude()))
                 .param("latitude", toDouble(payload.latitude()))
                 .param("operationalStatus", nameOf(status))
-                .update();
+                .query(Boolean.class)
+                .single();
     }
 
     public void updateLastCommunication(UUID organizationId, UUID machineId, Instant receivedAt) {
@@ -130,13 +135,18 @@ public class TelemetryRepository {
      * Una sola sentencia: si llega un mensaje al mismo tiempo, PostgreSQL vuelve a evaluar la condición
      * con la fila actualizada y no la marca. No toca la ubicación ni el estado operativo.
      */
-    public int markOffline(Instant silentSince) {
+    public List<MachineWentOfflineEvent> markOffline(Instant silentSince) {
         return jdbcClient.sql("""
                 UPDATE machine_status SET connectivity = 'SIN_COMUNICACION'
                 WHERE connectivity = 'EN_LINEA' AND last_communication_at < :silentSince
+                RETURNING organization_id, machine_id, last_communication_at
                 """)
                 .param("silentSince", utc(silentSince))
-                .update();
+                .query((rs, row) -> new MachineWentOfflineEvent(
+                        rs.getObject("organization_id", UUID.class),
+                        rs.getObject("machine_id", UUID.class),
+                        rs.getObject("last_communication_at", OffsetDateTime.class).toInstant()))
+                .list();
     }
 
     private static String nameOf(OperationalStatus status) {

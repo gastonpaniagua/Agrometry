@@ -31,4 +31,8 @@ public class DeviceTrackingService {
     public Optional<UUID> findMachineIdAt(UUID deviceId, Instant instant) {
         return installationRepository.findMachineIdAt(deviceId, instant);
     }
+
+    public boolean hasInstalledDevice(UUID machineId) {
+        return installationRepository.existsByMachineIdAndRemovedAtIsNull(machineId);
+    }
 }

@@ -3,12 +3,14 @@ package com.agrometry.telemetry.service;
 import com.agrometry.fleet.service.DeviceTrackingService;
 import com.agrometry.fleet.service.FieldLocationService;
 import com.agrometry.telemetry.dto.TelemetryPayload;
+import com.agrometry.telemetry.event.TelemetryStoredEvent;
 import com.agrometry.telemetry.model.OperationalStatus;
 import com.agrometry.telemetry.repository.TelemetryRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -22,16 +24,19 @@ public class TelemetryIngestionService {
     private final FieldLocationService fieldLocationService;
     private final TelemetryRepository telemetryRepository;
     private final JsonMapper jsonMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public TelemetryIngestionService(
             DeviceTrackingService deviceTrackingService,
             FieldLocationService fieldLocationService,
             TelemetryRepository telemetryRepository,
-            JsonMapper jsonMapper) {
+            JsonMapper jsonMapper,
+            ApplicationEventPublisher eventPublisher) {
         this.deviceTrackingService = deviceTrackingService;
         this.fieldLocationService = fieldLocationService;
         this.telemetryRepository = telemetryRepository;
         this.jsonMapper = jsonMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     /** Devuelve false si el mensaje era un duplicado. */
@@ -60,11 +65,16 @@ public class TelemetryIngestionService {
             return false;
         }
 
-        telemetryRepository.updateLatestMeasurement(organizationId, machineId, eventId.get(), payload, status);
+        boolean latest = telemetryRepository.updateLatestMeasurement(
+                organizationId, machineId, eventId.get(), payload, status);
 
         // En cambio, la comunicación es de la máquina que tiene el dispositivo al recibir el mensaje.
-        deviceTrackingService.findMachineIdAt(deviceId, receivedAt).ifPresent(currentMachineId ->
-                telemetryRepository.updateLastCommunication(organizationId, currentMachineId, receivedAt));
+        UUID communicatingMachineId = deviceTrackingService.findMachineIdAt(deviceId, receivedAt).orElse(null);
+        if (communicatingMachineId != null) {
+            telemetryRepository.updateLastCommunication(organizationId, communicatingMachineId, receivedAt);
+        }
+        eventPublisher.publishEvent(new TelemetryStoredEvent(
+                organizationId, machineId, payload, receivedAt, latest, communicatingMachineId));
         return true;
     }
 

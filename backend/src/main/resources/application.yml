@@ -30,6 +30,9 @@ agrometry:
   telemetry:
     offline-threshold: 30m
     connectivity-check-interval: 1m
+  alerts:
+    max-measurement-age: 5m
+    max-measurement-gap: 2m
 
 management:
   endpoints:
