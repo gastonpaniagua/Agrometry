@@ -99,6 +99,7 @@ export default function FleetPage() {
         <FleetMap
           fields={fields.data ?? []}
           machines={machines}
+          alerts={alerts.data ?? []}
           updatedAt={overview.dataUpdatedAt}
           focus={focus}
           ready={!fields.isPending}

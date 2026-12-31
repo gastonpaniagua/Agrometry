@@ -76,6 +76,7 @@ function MachineDetail({ machineId }: { machineId: string }) {
             fields={fields.data ?? []}
             track={activity.data.track}
             machine={showsPresent ? (status.data ?? null) : null}
+            alerts={machineAlerts}
             updatedAt={status.dataUpdatedAt}
             range={range}
             ready={!activity.isPlaceholderData}

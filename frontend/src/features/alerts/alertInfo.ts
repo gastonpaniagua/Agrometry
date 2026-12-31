@@ -14,10 +14,19 @@ export const SEVERITY_LABELS: Record<AlertSeverity, string> = {
   CRITICA: 'Crítica',
 }
 
+/** Para el mapa, donde la severidad aparece sin el contexto de una alerta. */
+export const ALERT_SEVERITY_LABELS: Record<AlertSeverity, string> = {
+  ADVERTENCIA: 'Alerta de advertencia',
+  CRITICA: 'Alerta crítica',
+}
+
 export const CONDITION_LABELS: Record<AlertCondition, string> = {
   MAYOR_QUE: 'Mayor que',
   MENOR_QUE: 'Menor que',
 }
+
+/** La falta de comunicación ya se muestra con la conectividad. */
+export const sensorAlerts = (alerts: Alert[]) => alerts.filter(({ type }) => type !== 'SIN_COMUNICACION')
 
 /** Devuelve null en las alertas que no dependen de un sensor. */
 export function describeValue({ type, condition, threshold, extremeValue }: Alert): string | null {

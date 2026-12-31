@@ -133,3 +133,23 @@ test('un operador ve las alertas, pero no puede resolverlas', async () => {
   expect(await screen.findByText(user.fullName)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: /Resolver/ })).not.toBeInTheDocument()
 })
+
+test('el marcador del mapa indica la severidad de la alerta', async () => {
+  // Arrange
+  stubApi({
+    '/api/auth/me': { body: user },
+    '/api/fleet/overview': { body: offlineMachine },
+    '/api/fields': { body: pageOf() },
+    '/api/establishments': { body: pageOf() },
+    '/api/alerts': { body: pageOf(overheating) },
+  })
+  startSession('token-vigente')
+
+  // Act
+  render(<App />)
+
+  // Assert
+  expect(
+    await screen.findByText('Trabajando, sin comunicación, alerta crítica', {}, { timeout: 5_000 }),
+  ).toBeInTheDocument()
+})

@@ -1,7 +1,7 @@
 import { latLng, type LatLng, type LatLngTuple } from 'leaflet'
 import { useMemo, useState } from 'react'
 import { CircleMarker, Polyline, Tooltip } from 'react-leaflet'
-import type { Field, MachineStatus, TrackPoint } from '@/api/types'
+import type { Alert, Field, MachineStatus, TrackPoint } from '@/api/types'
 import { MachineMarker } from '@/features/fleet/MachineMarker'
 import { statusInfo } from '@/features/fleet/status'
 import { BaseMap, FitBounds } from '@/features/map/BaseMap'
@@ -16,12 +16,13 @@ interface Props {
   track: TrackPoint[]
   /** Se omite al mirar un día pasado, cuando la posición actual no corresponde al recorrido. */
   machine: MachineStatus | null
+  alerts: Alert[]
   updatedAt: number
   range: string
   ready: boolean
 }
 
-export function TrackMap({ fields, track, machine, updatedAt, range, ready }: Props) {
+export function TrackMap({ fields, track, machine, alerts, updatedAt, range, ready }: Props) {
   const lines = useMemo(() => trackLines(track), [track])
   const start = track.at(0)
   const end = track.at(-1)
@@ -41,7 +42,7 @@ export function TrackMap({ fields, track, machine, updatedAt, range, ready }: Pr
         ))}
         {start && <TrackEnd point={start} label="Inicio" />}
         {end && !machine && <TrackEnd point={end} label="Fin" />}
-        {machine && <MachineMarker machine={machine} updatedAt={updatedAt} />}
+        {machine && <MachineMarker machine={machine} alerts={alerts} updatedAt={updatedAt} />}
         <FitBounds points={points} trigger={range} ready={ready} />
       </BaseMap>
       <StatusLegend />

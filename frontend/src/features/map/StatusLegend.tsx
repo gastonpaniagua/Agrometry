@@ -1,4 +1,9 @@
+import type { AlertSeverity } from '@/api/types'
+import { ALERT_SEVERITY_LABELS } from '@/features/alerts/alertInfo'
 import { STATUS_INFO, STATUSES } from '@/features/fleet/status'
+import { ALERT_BADGE_CLASSES } from './alertBadge'
+
+const SEVERITIES: AlertSeverity[] = ['CRITICA', 'ADVERTENCIA']
 
 export function StatusLegend({ children }: { children?: React.ReactNode }) {
   return (
@@ -13,6 +18,14 @@ export function StatusLegend({ children }: { children?: React.ReactNode }) {
             {STATUS_INFO[status].letter}
           </span>
           {STATUS_INFO[status].label}
+        </li>
+      ))}
+      {SEVERITIES.map((severity) => (
+        <li key={severity} className="flex items-center gap-1.5">
+          <span className={ALERT_BADGE_CLASSES[severity]} aria-hidden="true">
+            !
+          </span>
+          {ALERT_SEVERITY_LABELS[severity]}
         </li>
       ))}
       {children}

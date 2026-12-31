@@ -2,7 +2,7 @@ import { ChevronRight, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import type { Alert, MachineStatus } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
-import { ALERT_INFO } from '@/features/alerts/alertInfo'
+import { ALERT_INFO, sensorAlerts } from '@/features/alerts/alertInfo'
 import { formatDateTime, formatElapsed, formatNumber } from '@/lib/format'
 import { MachineBadges } from './MachineBadges'
 import { MACHINE_TYPE_LABELS } from './status'
@@ -53,9 +53,8 @@ export function MachineList({ machines, alerts, updatedAt, selectedId, onSelect 
   )
 }
 
-/** La falta de comunicación ya la muestra la etiqueta de conectividad. */
-function MachineAlerts({ alerts }: { alerts: Alert[] }) {
-  const measured = alerts.filter(({ type }) => type !== 'SIN_COMUNICACION')
+export function MachineAlerts({ alerts }: { alerts: Alert[] }) {
+  const measured = sensorAlerts(alerts)
   if (measured.length === 0) return null
   return (
     <span className="flex flex-wrap gap-1">
