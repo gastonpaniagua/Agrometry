@@ -22,4 +22,14 @@ public interface FieldRepository extends JpaRepository<Field, UUID> {
               and (:includeInactive = true or f.active = true)
             """)
     Page<Field> search(UUID organizationId, UUID establishmentId, boolean includeInactive, Pageable pageable);
+
+    /** ST_Covers incluye el borde del lote y aprovecha el índice GiST. */
+    @Query(nativeQuery = true, value = """
+            select exists (
+                select 1 from fields
+                where organization_id = :organizationId
+                  and active
+                  and ST_Covers(boundary, ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326)))
+            """)
+    boolean existsActiveContaining(UUID organizationId, double latitude, double longitude);
 }

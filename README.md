@@ -2,11 +2,11 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
-**Estado:** etapa 3 de 6 en curso. Están listos la autenticación, la gestión de la flota y la recepción de telemetría por MQTT. Siguen los estados operativos y el simulador.
+**Estado:** etapa 3 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos y el simulador. Sigue el dashboard.
 
 ## Stack
 
-Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, Testcontainers y GitHub Actions. En las próximas etapas se suman un simulador en Python y el frontend en React.
+Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, Testcontainers y GitHub Actions. El simulador es de Python. En la próxima etapa se suma el frontend en React.
 
 ## Cómo ejecutarlo
 
@@ -44,6 +44,14 @@ Requisitos: Java 21 y Docker. Los comandos son para PowerShell.
 
    Carga dos establecimientos en Córdoba con sus lotes y tres máquinas con operador y dispositivo. Se ingresa con `demo@agrometry.local` y la clave definida en `DEMO_ADMIN_PASSWORD`. Si los datos ya existen, no los duplica.
 
+5. Con el backend en perfil `demo`, iniciar el simulador desde la carpeta `simulator` (requiere Python 3.10 o posterior):
+
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\python -m pip install -r requirements.txt
+   .venv\Scripts\python main.py
+   ```
+
 La documentación de la API queda en <http://localhost:8080/swagger-ui.html>.
 
 ## Tests
@@ -73,6 +81,9 @@ Usan una base PostGIS y un broker Mosquitto reales con Testcontainers, así que 
 | PUT, DELETE | `/api/machines/{id}/device` | Instalar o retirar dispositivo: administrador y gerente |
 | GET | `/api/machines/{id}/operator-assignments` | Historial de operadores: todos |
 | GET | `/api/machines/{id}/device-installations` | Historial de dispositivos: todos |
+| GET | `/api/machines/{id}/telemetry` | Historial de mediciones: todos. Se filtra con `from` y `to` en UTC |
+| GET | `/api/machines/{id}/status` | Último estado, ubicación y conectividad: todos |
+| GET | `/api/fleet/overview` | Resumen y estado de las máquinas activas: todos |
 
 ## Telemetría
 
@@ -97,13 +108,34 @@ Los dispositivos publican en `org/{organizationId}/devices/{serialNumber}/teleme
 
 Solo `sequenceNumber` y `measuredAt` son obligatorios, porque no todas las máquinas tienen los mismos sensores. También se aceptan `altitudeM`, `gpsAccuracyM`, `engineLoadPct`, `engineHours`, `oilPressureBar` y `batteryVoltage`. Las variables poco comunes van en `extras`.
 
+### Estados
+
+| Estado operativo | Condición |
+|---|---|
+| `DETENIDA` | Motor apagado |
+| `RALENTI` | Motor encendido, a menos de 1 km/h |
+| `TRABAJANDO` | En movimiento con el implemento activo. Sin ese sensor, hasta 20 km/h y dentro de un lote |
+| `EN_TRANSPORTE` | Cualquier otro movimiento |
+
+Si faltan sensores para decidir, se conserva el último estado conocido. La conectividad (`EN_LINEA` o `SIN_COMUNICACION`) va aparte: cambia a los 30 minutos sin mensajes, o a los 2 en el perfil `demo`.
+
+### Simulador
+
+Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el ancho de labor. Cada máquina cambia de escenario cada 5 minutos. Para usar uno solo:
+
+```powershell
+.venv\Scripts\python main.py --escenario corte
+```
+
+Los escenarios son `trabajo`, `transporte`, `corte`, `duplicados`, `desorden`, `temperatura` y `combustible`. Con `--help` se ven las demás opciones.
+
 El detalle de esta etapa está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 
 ## Etapas
 
 1. **Base (lista):** Docker, Flyway, JWT, organizaciones, usuarios y CI.
 2. **Flota (lista):** clientes, establecimientos, lotes, máquinas, operadores y dispositivos.
-3. **Telemetría:** simulador, MQTT, duplicados, datos atrasados y estados.
+3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard:** mapa, recorridos y gráficos. Primera versión para mostrar.
 5. **Alertas y mantenimiento:** reglas con duración, alertas sin repetir y servicios por horas.
 6. **Operaciones y analítica:** órdenes de trabajo, hectáreas, consumo y ralentí.
@@ -116,6 +148,8 @@ El detalle de esta etapa está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Asignaciones con historial:** cambiar de operador o dispositivo cierra el registro anterior y abre otro. Un índice único parcial garantiza una sola asignación vigente, incluso con solicitudes simultáneas.
 - **Telemetría sin pérdidas ni duplicados:** el backend confirma cada mensaje recién después de guardarlo, y Mosquitto conserva los pendientes si el backend está caído. Los reenvíos se descartan con una clave única.
 - **Datos atrasados:** se atribuyen a la máquina que tenía el dispositivo al momento de medir, y no pisan la última ubicación.
+- **Estado guardado en cada evento:** se calcula al recibirlo con sus propias mediciones, así que los datos atrasados también quedan bien clasificados para los reportes.
+- **PostGIS solo cuando hace falta:** la consulta de si la máquina está en un lote se hace únicamente si no hay sensor de implemento y la velocidad es de labor.
 - **Permisos en el broker:** no hay acceso anónimo. El backend solo puede leer y el simulador solo puede publicar.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.

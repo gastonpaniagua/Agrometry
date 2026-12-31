@@ -3,19 +3,13 @@ package com.agrometry.telemetry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 import static org.awaitility.Awaitility.await;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.agrometry.IntegrationTest;
 import com.agrometry.telemetry.config.MqttProperties;
 import com.agrometry.telemetry.mqtt.MqttTelemetrySubscriber;
-import com.agrometry.telemetry.service.TelemetryMessageHandler;
 import java.nio.charset.StandardCharsets;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.UUID;
 import org.eclipse.paho.client.mqttv3.MqttClient;
@@ -24,23 +18,14 @@ import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 
-class TelemetryIngestionIntegrationTest extends IntegrationTest {
-
-    private static final Instant NOW = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-
-    @Autowired
-    private TelemetryMessageHandler messageHandler;
+class TelemetryIngestionIntegrationTest extends TelemetryIntegrationTest {
 
     @Autowired
     private MqttTelemetrySubscriber subscriber;
 
     @Autowired
     private MqttProperties mqttProperties;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
 
     @Test
     @DisplayName("Un mensaje publicado en un Mosquitto real se guarda y actualiza la última ubicación")
@@ -155,19 +140,11 @@ class TelemetryIngestionIntegrationTest extends IntegrationTest {
         assertThat(countEvents(machineId)).as("el mismo mensaje se acepta con el dispositivo activo").isEqualTo(1);
     }
 
-    private static String topic(String organizationId, String serialNumber) {
-        return "org/" + organizationId + "/devices/" + serialNumber + "/telemetry";
-    }
-
     private static String payload(long sequenceNumber, Instant measuredAt, double latitude, double longitude) {
         return """
                 {"sequenceNumber": %d, "measuredAt": "%s", "latitude": %s, "longitude": %s, "speedKmh": 8.2,
                  "engineRpm": 2000, "extras": {"hydraulicPressureBar": 180}}
                 """.formatted(sequenceNumber, measuredAt, latitude, longitude);
-    }
-
-    private void handle(String topic, String payload) {
-        messageHandler.handle(topic, payload.getBytes(StandardCharsets.UTF_8));
     }
 
     private void publishAsSimulator(String topic, String payload) throws Exception {
@@ -180,27 +157,6 @@ class TelemetryIngestionIntegrationTest extends IntegrationTest {
             client.publish(topic, payload.getBytes(StandardCharsets.UTF_8), 1, false);
             client.disconnect();
         }
-    }
-
-    private String createMachine(String token, String code) throws Exception {
-        return read(mockMvc.perform(authorized(json(post("/api/machines"), """
-                {"code": "%s", "type": "TRACTOR", "brand": "John Deere", "model": "6155M", "engineHours": 100}
-                """.formatted(code)), token)).andExpect(status().isCreated()), "$.id");
-    }
-
-    private String createDevice(String token, String serialNumber) throws Exception {
-        return read(mockMvc.perform(authorized(json(post("/api/devices"), """
-                {"serialNumber": "%s"}
-                """.formatted(serialNumber)), token)).andExpect(status().isCreated()), "$.id");
-    }
-
-    private void installDevice(String token, String machineId, String deviceId, Instant installedAt) throws Exception {
-        mockMvc.perform(authorized(json(put("/api/machines/{id}/device", machineId), """
-                {"deviceId": "%s"}
-                """.formatted(deviceId)), token)).andExpect(status().isOk());
-        jdbcTemplate.update("""
-                UPDATE device_installations SET installed_at = ? WHERE machine_id = ?::uuid AND removed_at IS NULL
-                """, Timestamp.from(installedAt), machineId);
     }
 
     private void moveDevice(String token, String fromMachineId, String toMachineId, String deviceId, Instant movedAt)

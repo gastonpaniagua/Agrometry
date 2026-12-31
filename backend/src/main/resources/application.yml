@@ -27,6 +27,9 @@ agrometry:
     password: ${MQTT_BACKEND_PASSWORD}
     client-id: ${MQTT_CLIENT_ID:agrometry-backend}
     topic: org/+/devices/+/telemetry
+  telemetry:
+    offline-threshold: 30m
+    connectivity-check-interval: 1m
 
 management:
   endpoints:

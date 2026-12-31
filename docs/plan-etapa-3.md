@@ -9,7 +9,7 @@ Plan aprobado. La parte A cubre la recepción; la parte B, los estados, las cons
 - Suscriptor MQTT, validación, deduplicación y guardado.
 - Tests 1 a 5.
 
-## Parte B: estados, consultas y simulador (pendiente)
+## Parte B: estados, consultas y simulador (hecha)
 
 - Cálculo del estado operativo y tarea `@Scheduled` de conectividad.
 - Endpoints `/api/machines/{id}/telemetry`, `/api/machines/{id}/status` y `/api/fleet/overview`.

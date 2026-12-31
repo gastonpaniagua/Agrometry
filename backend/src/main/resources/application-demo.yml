@@ -1,3 +1,6 @@
 agrometry:
   demo:
     admin-password: ${DEMO_ADMIN_PASSWORD}
+  telemetry:
+    offline-threshold: 2m
+    connectivity-check-interval: 15s
