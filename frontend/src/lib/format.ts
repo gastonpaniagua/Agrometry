@@ -2,12 +2,15 @@ const LOCALE = 'es-AR'
 
 const dateTimeFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' })
 const timeFormat = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'medium', hourCycle: 'h23' })
+const shortTimeFormat = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short', hourCycle: 'h23' })
 const relativeFormat = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' })
 const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 })
 
-export const formatDateTime = (value: string) => dateTimeFormat.format(new Date(value))
+export const formatDateTime = (value: string | number) => dateTimeFormat.format(new Date(value))
 
 export const formatTime = (timestamp: number) => timeFormat.format(timestamp)
+
+export const formatShortTime = (timestamp: number) => shortTimeFormat.format(timestamp)
 
 export const formatNumber = (value: number) => numberFormat.format(value)
 

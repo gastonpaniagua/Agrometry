@@ -11,14 +11,14 @@ Plan aprobado. La parte A cubre la base del frontend y el mapa en vivo; la parte
 - CI propio del frontend.
 - Tests 6 y 7.
 
-## Parte B: recorridos y gráficos (pendiente)
+## Parte B: recorridos y gráficos (hecha)
 
 - `GET /api/machines/{id}/track?from&to`: hasta 2000 puntos con posición, velocidad y estado.
 - `GET /api/machines/{id}/telemetry/series?from&to`: promedios por intervalo y temperatura máxima.
 - Detalle de la máquina con operador, último estado y última comunicación.
 - Recorrido coloreado por estado, con rangos de 1, 6 y 24 horas o una fecha.
 - Gráficos de velocidad, RPM, temperatura y combustible. Un sensor ausente se indica; no se muestra como cero.
-- Confirmar con `EXPLAIN ANALYZE` que alcanza el índice por máquina y fecha.
+- Sin migración: `EXPLAIN ANALYZE` confirma que alcanza el índice por máquina y fecha. Con 17.280 eventos en 24 horas, el recorrido tardó 91 ms y la serie 20 ms en local.
 - Tests 1 a 5.
 
 ## Decisiones
@@ -29,7 +29,8 @@ Plan aprobado. La parte A cubre la base del frontend y el mapa en vivo; la parte
 - **Fechas:** viajan en UTC y se muestran en la hora local del navegador.
 - **Encuadre del mapa:** cambia solo cuando el usuario elige algo, no con cada actualización.
 - **Cierre de sesión:** borra los datos en memoria, para que el siguiente usuario no vea los de otra organización.
-- **Cortes en el recorrido:** la línea se interrumpe si pasan más de 5 minutos sin datos.
+- **Cortes en el recorrido:** la línea se interrumpe si pasan más de 5 minutos sin datos. Se detectan antes de reducir los puntos, para no confundirlos con la reducción.
+- **Picos de temperatura:** la serie incluye la máxima de cada intervalo, porque el promedio los ocultaría.
 
 ## Tests
 

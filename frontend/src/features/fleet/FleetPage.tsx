@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { establishmentsQuery, fieldsQuery, fleetOverviewQuery } from '@/api/queries'
-import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Warning } from '@/components/Warning'
 import { formatTime } from '@/lib/format'
 import { FleetFilters } from './FleetFilters'
 import { FleetMap } from './FleetMap'
@@ -103,14 +102,5 @@ export default function FleetPage() {
         />
       </div>
     </main>
-  )
-}
-
-function Warning({ children }: { children: React.ReactNode }) {
-  return (
-    <Alert variant="destructive">
-      <TriangleAlert aria-hidden="true" />
-      <AlertDescription>{children}</AlertDescription>
-    </Alert>
   )
 }

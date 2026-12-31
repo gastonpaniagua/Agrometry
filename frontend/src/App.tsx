@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { createQueryClient } from '@/api/queryClient'
 import { LoginPage } from '@/auth/LoginPage'
@@ -8,6 +8,7 @@ import { getToken, subscribeToSession } from '@/auth/session'
 import { AppLayout } from '@/components/AppLayout'
 
 const FleetPage = lazy(() => import('@/features/fleet/FleetPage'))
+const MachinePage = lazy(() => import('@/features/machine/MachinePage'))
 
 export default function App() {
   const [queryClient] = useState(createQueryClient)
@@ -30,14 +31,8 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<AppLayout />}>
-              <Route
-                index
-                element={
-                  <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Cargando…</p>}>
-                    <FleetPage />
-                  </Suspense>
-                }
-              />
+              <Route index element={<FleetPage />} />
+              <Route path="maquinas/:machineId" element={<MachinePage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

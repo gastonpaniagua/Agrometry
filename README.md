@@ -2,11 +2,11 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
-**Estado:** etapa 3 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos y el simulador. De la etapa 4 ya funcionan el resumen de la flota y el mapa en vivo; siguen los recorridos y los gráficos.
+**Estado:** etapa 4 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. Siguen las alertas y el mantenimiento.
 
 ## Stack
 
-Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, Testcontainers y GitHub Actions. El frontend usa React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query y Leaflet. El simulador es de Python.
+Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, Testcontainers y GitHub Actions. El frontend usa React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query, Leaflet y Recharts. El simulador es de Python.
 
 ## Cómo ejecutarlo
 
@@ -99,6 +99,8 @@ npm run build
 | GET | `/api/machines/{id}/operator-assignments` | Historial de operadores: todos |
 | GET | `/api/machines/{id}/device-installations` | Historial de dispositivos: todos |
 | GET | `/api/machines/{id}/telemetry` | Historial de mediciones: todos. Se filtra con `from` y `to` en UTC |
+| GET | `/api/machines/{id}/track` | Recorrido de hasta 24 horas, con 2000 puntos como máximo: todos. Requiere `from` y `to` |
+| GET | `/api/machines/{id}/telemetry/series` | Promedios por intervalo y temperatura máxima, para gráficos: todos. Requiere `from` y `to`, hasta 24 horas |
 | GET | `/api/machines/{id}/status` | Último estado, ubicación y conectividad: todos |
 | GET | `/api/fleet/overview` | Resumen y estado de las máquinas activas: todos |
 
@@ -153,7 +155,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 1. **Base (lista):** Docker, Flyway, JWT, organizaciones, usuarios y CI.
 2. **Flota (lista):** clientes, establecimientos, lotes, máquinas, operadores y dispositivos.
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
-4. **Dashboard (en curso):** resumen y mapa en vivo listos; faltan recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
+4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
 5. **Alertas y mantenimiento:** reglas con duración, alertas sin repetir y servicios por horas.
 6. **Operaciones y analítica:** órdenes de trabajo, hectáreas, consumo y ralentí.
 
@@ -170,6 +172,8 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Permisos en el broker:** no hay acceso anónimo. El backend solo puede leer y el simulador solo puede publicar.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.
+- **Consultas reducidas en la base:** un día de una máquina son unos 17.000 eventos. PostgreSQL los reduce a 2000 puntos para el recorrido y a 300 intervalos para los gráficos, usando el índice por máquina y fecha.
+- **Cortes a la vista:** el recorrido y los gráficos se interrumpen si faltan más de 5 minutos de datos, en lugar de unir los extremos.
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.
 - **Token en `sessionStorage`:** se conserva al recargar y se borra al cerrar la pestaña. Queda expuesto ante un XSS; una cookie `HttpOnly` lo evitaría, pero requiere protección CSRF.
 - **Limitación conocida:** los tokens duran una hora y no se revocan. Desactivar a un usuario impide nuevos ingresos, pero su token vigente sirve hasta que expira.

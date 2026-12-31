@@ -1,3 +1,5 @@
+import { ChevronRight } from 'lucide-react'
+import { Link } from 'react-router'
 import type { MachineStatus } from '@/api/types'
 import { formatDateTime, formatElapsed, formatNumber } from '@/lib/format'
 import { MachineBadges } from './MachineBadges'
@@ -18,10 +20,10 @@ export function MachineList({ machines, updatedAt, selectedId, onSelect }: Props
   return (
     <ul aria-label="Máquinas" className="divide-y">
       {machines.map((machine) => (
-        <li key={machine.machineId}>
+        <li key={machine.machineId} className="flex">
           <button
             type="button"
-            className="grid w-full gap-1.5 p-3 text-left text-sm outline-none enabled:hover:bg-muted focus-visible:bg-muted aria-pressed:bg-accent"
+            className="grid min-w-0 flex-1 gap-1.5 p-3 text-left text-sm outline-none enabled:hover:bg-muted focus-visible:bg-muted aria-pressed:bg-accent"
             aria-pressed={machine.machineId === selectedId}
             disabled={!machine.location}
             onClick={() => onSelect(machine.machineId)}
@@ -33,6 +35,14 @@ export function MachineList({ machines, updatedAt, selectedId, onSelect }: Props
             <MachineBadges machine={machine} />
             <MachineActivity machine={machine} updatedAt={updatedAt} />
           </button>
+          <Link
+            to={`/maquinas/${machine.machineId}`}
+            aria-label={`Ver recorrido y gráficos de ${machine.machineCode}`}
+            title="Ver recorrido y gráficos"
+            className="grid w-9 place-items-center border-l text-muted-foreground outline-none hover:bg-muted focus-visible:bg-muted"
+          >
+            <ChevronRight className="size-4" aria-hidden="true" />
+          </Link>
         </li>
       ))}
     </ul>

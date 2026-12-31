@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { LogOut, Sprout } from 'lucide-react'
+import { Suspense } from 'react'
 import { Link, Outlet } from 'react-router'
 import { currentUserQuery } from '@/api/queries'
 import { closeSession } from '@/auth/session'
@@ -24,7 +25,9 @@ export function AppLayout() {
           </Button>
         </div>
       </header>
-      <Outlet />
+      <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Cargando…</p>}>
+        <Outlet />
+      </Suspense>
     </div>
   )
 }

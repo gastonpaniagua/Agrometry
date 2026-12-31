@@ -62,6 +62,41 @@ export interface MachineStatus {
   lastMeasurement: TelemetryEvent | null
 }
 
+export interface Machine {
+  id: string
+  code: string
+  type: MachineType
+  brand: string
+  model: string
+  manufactureYear: number | null
+  workingWidthM: number | null
+  currentOperator: { operatorName: string } | null
+}
+
+export interface TrackPoint {
+  /** Los puntos de tramos distintos no se unen: entre ellos faltan datos. */
+  segment: number
+  measuredAt: string
+  latitude: number
+  longitude: number
+  speedKmh: number | null
+  operationalStatus: OperationalStatus | null
+}
+
+export interface SeriesPoint {
+  start: string
+  speedKmh: number | null
+  engineRpm: number | null
+  engineTemperatureC: number | null
+  maxEngineTemperatureC: number | null
+  fuelLevelPct: number | null
+}
+
+export interface TelemetrySeries {
+  intervalSeconds: number
+  points: SeriesPoint[]
+}
+
 export interface FleetOverview {
   totalMachines: number
   neverConnected: number

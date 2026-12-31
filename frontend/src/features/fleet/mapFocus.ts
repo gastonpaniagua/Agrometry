@@ -1,10 +1,8 @@
 import type { LatLngTuple } from 'leaflet'
 import type { Field, MachineStatus } from '@/api/types'
+import { fieldRings } from '@/features/map/geometry'
 
 export type MapFocus = { kind: 'fleet' } | { kind: 'establishment'; id: string } | { kind: 'machine'; id: string }
-
-export const fieldRings = (field: Field): LatLngTuple[][] =>
-  field.boundary.coordinates.map((ring) => ring.map(([longitude, latitude]) => [latitude, longitude]))
 
 const machinePosition = ({ location }: MachineStatus): LatLngTuple[] =>
   location ? [[location.latitude, location.longitude]] : []
