@@ -2,15 +2,15 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
-**Estado:** etapa 3 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos y el simulador. Sigue el dashboard.
+**Estado:** etapa 3 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos y el simulador. De la etapa 4 ya funcionan el resumen de la flota y el mapa en vivo; siguen los recorridos y los gráficos.
 
 ## Stack
 
-Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, Testcontainers y GitHub Actions. El simulador es de Python. En la próxima etapa se suma el frontend en React.
+Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, Testcontainers y GitHub Actions. El frontend usa React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query y Leaflet. El simulador es de Python.
 
 ## Cómo ejecutarlo
 
-Requisitos: Java 21 y Docker. Los comandos son para PowerShell.
+Requisitos: Java 21, Node.js 24 y Docker. Los comandos son para PowerShell.
 
 1. Crear el archivo de configuración local:
 
@@ -52,6 +52,15 @@ Requisitos: Java 21 y Docker. Los comandos son para PowerShell.
    .venv\Scripts\python main.py
    ```
 
+6. Iniciar el frontend desde la carpeta `frontend`:
+
+   ```powershell
+   npm install
+   npm run dev
+   ```
+
+   El dashboard queda en <http://localhost:5173>. Vite redirige `/api` al backend en el puerto 8080; para usar otro, definir `API_URL`.
+
 La documentación de la API queda en <http://localhost:8080/swagger-ui.html>.
 
 ## Tests
@@ -60,6 +69,14 @@ Usan una base PostGIS y un broker Mosquitto reales con Testcontainers, así que 
 
 ```powershell
 .\mvnw clean verify
+```
+
+Los del frontend no necesitan Docker. Desde `frontend`:
+
+```powershell
+npm run lint
+npm test
+npm run build
 ```
 
 ## API
@@ -129,14 +146,14 @@ Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el
 
 Los escenarios son `trabajo`, `transporte`, `corte`, `duplicados`, `desorden`, `temperatura` y `combustible`. Con `--help` se ven las demás opciones.
 
-El detalle de esta etapa está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
+El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 
 ## Etapas
 
 1. **Base (lista):** Docker, Flyway, JWT, organizaciones, usuarios y CI.
 2. **Flota (lista):** clientes, establecimientos, lotes, máquinas, operadores y dispositivos.
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
-4. **Dashboard:** mapa, recorridos y gráficos. Primera versión para mostrar.
+4. **Dashboard (en curso):** resumen y mapa en vivo listos; faltan recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
 5. **Alertas y mantenimiento:** reglas con duración, alertas sin repetir y servicios por horas.
 6. **Operaciones y analítica:** órdenes de trabajo, hectáreas, consumo y ralentí.
 
@@ -153,4 +170,6 @@ El detalle de esta etapa está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Permisos en el broker:** no hay acceso anónimo. El backend solo puede leer y el simulador solo puede publicar.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.
+- **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.
+- **Token en `sessionStorage`:** se conserva al recargar y se borra al cerrar la pestaña. Queda expuesto ante un XSS; una cookie `HttpOnly` lo evitaría, pero requiere protección CSRF.
 - **Limitación conocida:** los tokens duran una hora y no se revocan. Desactivar a un usuario impide nuevos ingresos, pero su token vigente sirve hasta que expira.
