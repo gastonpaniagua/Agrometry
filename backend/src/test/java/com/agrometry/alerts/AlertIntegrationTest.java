@@ -28,7 +28,7 @@ class AlertIntegrationTest extends TelemetryIntegrationTest {
     @Autowired
     private ConnectivityMonitor connectivityMonitor;
 
-    private final Instant now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
+    private Instant now;
     private String token;
     private String machineId;
     private String topic;
@@ -36,6 +36,8 @@ class AlertIntegrationTest extends TelemetryIntegrationTest {
 
     @BeforeEach
     void setUpMachine() throws Exception {
+        // No en la declaración: se evaluaría antes de que arranque Spring y las lecturas nacerían viejas.
+        now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
         token = registerAdminToken();
         machineId = createMachine(token, "TRACTOR-001");
         installDevice(token, machineId, createDevice(token, SERIAL), now.minus(Duration.ofHours(4)));
