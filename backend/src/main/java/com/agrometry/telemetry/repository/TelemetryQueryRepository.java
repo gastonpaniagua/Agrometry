@@ -4,6 +4,8 @@ import com.agrometry.fleet.entity.MachineType;
 import com.agrometry.telemetry.dto.LocationResponse;
 import com.agrometry.telemetry.dto.MachineStatusResponse;
 import com.agrometry.telemetry.dto.TelemetryEventResponse;
+import com.agrometry.telemetry.dto.TelemetrySeriesPointResponse;
+import com.agrometry.telemetry.dto.TrackPointResponse;
 import com.agrometry.telemetry.model.Connectivity;
 import com.agrometry.telemetry.model.OperationalStatus;
 import java.sql.ResultSet;
@@ -54,6 +56,43 @@ public class TelemetryQueryRepository {
               AND e.measured_at >= :from AND e.measured_at < :to
             """;
 
+    /**
+     * Los tramos se numeran antes de reducir los puntos: así un corte de señal no se confunde
+     * con la distancia que agrega la propia reducción.
+     */
+    private static final String TRACK_QUERY = """
+            WITH located AS (
+                SELECT e.id, e.sequence_number, e.measured_at, e.location, e.speed_kmh, e.operational_status,
+                       e.measured_at - lag(e.measured_at) OVER chronological > INTERVAL '5 minutes' AS after_gap
+            """ + HISTORY_FILTER + """
+                  AND e.location IS NOT NULL
+                WINDOW chronological AS (ORDER BY e.measured_at, e.sequence_number, e.id)
+            ), numbered AS (
+                SELECT *,
+                       count(*) FILTER (WHERE after_gap) OVER chronological AS segment,
+                       row_number() OVER chronological AS position,
+                       count(*) OVER () AS total
+                FROM located
+                WINDOW chronological AS (ORDER BY measured_at, sequence_number, id)
+            )
+            SELECT segment, measured_at, ST_Y(location) AS latitude, ST_X(location) AS longitude,
+                   speed_kmh, operational_status
+            FROM numbered
+            WHERE (position - 1) % ceil(total / (:maxPoints - 1)::numeric)::bigint = 0 OR position = total
+            ORDER BY position
+            """;
+
+    private static final String SERIES_QUERY = """
+            SELECT date_bin(make_interval(secs => :intervalSeconds), e.measured_at, :from) AS bucket_start,
+                   avg(e.speed_kmh) AS speed_kmh, avg(e.engine_rpm) AS engine_rpm,
+                   avg(e.engine_temperature_c) AS engine_temperature_c,
+                   max(e.engine_temperature_c) AS max_engine_temperature_c,
+                   avg(e.fuel_level_pct) AS fuel_level_pct
+            """ + HISTORY_FILTER + """
+            GROUP BY bucket_start
+            ORDER BY bucket_start
+            """;
+
     private final JdbcClient jdbcClient;
     private final JsonMapper jsonMapper;
 
@@ -80,11 +119,7 @@ public class TelemetryQueryRepository {
     /** Del más reciente al más antiguo según la fecha de medición, no la de llegada. */
     public Page<TelemetryEventResponse> findHistory(
             UUID organizationId, UUID machineId, Instant from, Instant to, Pageable pageable) {
-        Map<String, Object> filter = Map.of(
-                "organizationId", organizationId,
-                "machineId", machineId,
-                "from", from.atOffset(ZoneOffset.UTC),
-                "to", to.atOffset(ZoneOffset.UTC));
+        Map<String, Object> filter = historyFilter(organizationId, machineId, from, to);
         List<TelemetryEventResponse> events = jdbcClient.sql("SELECT " + EVENT_COLUMNS + HISTORY_FILTER
                         + " ORDER BY e.measured_at DESC, e.sequence_number DESC, e.id DESC LIMIT :limit OFFSET :offset")
                 .params(filter)
@@ -97,6 +132,46 @@ public class TelemetryQueryRepository {
                 .query(Long.class)
                 .single();
         return new PageImpl<>(events, pageable, total);
+    }
+
+    /** En orden cronológico, incluida siempre la última posición. */
+    public List<TrackPointResponse> findTrack(
+            UUID organizationId, UUID machineId, Instant from, Instant to, int maxPoints) {
+        return jdbcClient.sql(TRACK_QUERY)
+                .params(historyFilter(organizationId, machineId, from, to))
+                .param("maxPoints", maxPoints)
+                .query((rs, row) -> new TrackPointResponse(
+                        rs.getInt("segment"),
+                        instant(rs, "measured_at"),
+                        rs.getDouble("latitude"),
+                        rs.getDouble("longitude"),
+                        number(rs, "speed_kmh"),
+                        enumValue(OperationalStatus.class, rs.getString("operational_status"))))
+                .list();
+    }
+
+    public List<TelemetrySeriesPointResponse> findSeries(
+            UUID organizationId, UUID machineId, Instant from, Instant to, long intervalSeconds) {
+        return jdbcClient.sql(SERIES_QUERY)
+                .params(historyFilter(organizationId, machineId, from, to))
+                .param("intervalSeconds", intervalSeconds)
+                .query((rs, row) -> new TelemetrySeriesPointResponse(
+                        instant(rs, "bucket_start"),
+                        number(rs, "speed_kmh"),
+                        number(rs, "engine_rpm"),
+                        number(rs, "engine_temperature_c"),
+                        number(rs, "max_engine_temperature_c"),
+                        number(rs, "fuel_level_pct")))
+                .list();
+    }
+
+    private static Map<String, Object> historyFilter(
+            UUID organizationId, UUID machineId, Instant from, Instant to) {
+        return Map.of(
+                "organizationId", organizationId,
+                "machineId", machineId,
+                "from", from.atOffset(ZoneOffset.UTC),
+                "to", to.atOffset(ZoneOffset.UTC));
     }
 
     private MachineStatusResponse toStatus(ResultSet rs) throws SQLException {
