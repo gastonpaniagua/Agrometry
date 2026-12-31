@@ -50,6 +50,7 @@ public class AlertRuleService {
 
     @Transactional
     public AlertRuleResponse update(AlertType type, UUID machineId, UpdateAlertRuleRequest request) {
+        requireRule(type);
         requireOwnMachine(machineId);
         if (type.isMeasured() && (request.threshold() == null || request.minDurationSeconds() == null)) {
             throw new InvalidRequestException("Esta regla necesita un umbral y una duración");
@@ -67,6 +68,7 @@ public class AlertRuleService {
     /** Vuelve a la regla de la organización o, si no hay, a la inicial. */
     @Transactional
     public AlertRuleResponse reset(AlertType type, UUID machineId) {
+        requireRule(type);
         requireOwnMachine(machineId);
         ruleRepository.delete(currentUser.organizationId(), machineId, type);
         return applyChange(type, machineId);
@@ -82,6 +84,12 @@ public class AlertRuleService {
             }
         }
         return AlertRuleResponse.from(ruleRepository.findEffective(organizationId, machineId).get(type));
+    }
+
+    private static void requireRule(AlertType type) {
+        if (!type.hasRule()) {
+            throw new InvalidRequestException("Los avisos de mantenimiento se configuran en los planes de cada máquina");
+        }
     }
 
     private void requireOwnMachine(UUID machineId) {

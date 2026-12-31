@@ -82,6 +82,7 @@ export type AlertType =
   | 'PRESION_ACEITE'
   | 'TENSION_BATERIA'
   | 'SIN_COMUNICACION'
+  | 'MANTENIMIENTO'
 
 export type AlertSeverity = 'ADVERTENCIA' | 'CRITICA'
 
@@ -100,6 +101,9 @@ export interface Alert {
   threshold: number | null
   /** El peor valor registrado: máximo o mínimo según la condición. */
   extremeValue: number | null
+  /** Solo en las alertas de mantenimiento. */
+  maintenancePlanId: string | null
+  maintenancePlanName: string | null
   startedAt: string
   lastDetectedAt: string
   resolvedAt: string | null
@@ -118,6 +122,45 @@ export interface AlertRule extends AlertRuleUpdate {
   type: AlertType
   condition: AlertCondition | null
   source: 'INICIAL' | 'ORGANIZACION' | 'MAQUINA'
+}
+
+export type MaintenanceStatus = 'AL_DIA' | 'PROXIMO' | 'VENCIDO'
+
+export interface MaintenancePlan {
+  id: string
+  machineId: string
+  machineCode: string
+  name: string
+  intervalHours: number | null
+  intervalDays: number | null
+  /** Horómetro actual de la máquina. */
+  currentHours: number
+  status: MaintenanceStatus
+  /** El criterio más avanzado, que es el que define el estado. */
+  dueBy: 'HORAS' | 'DIAS'
+  /** Supera 100 si está vencido. */
+  progressPct: number
+  elapsedHours: number | null
+  /** Negativas si se pasó. */
+  remainingHours: number | null
+  /** Fecha sin hora, como "2026-12-30". */
+  dueDate: string | null
+  remainingDays: number | null
+}
+
+export type Currency = 'ARS' | 'USD'
+
+export interface MaintenanceRecord {
+  id: string
+  machineId: string
+  machineCode: string
+  type: 'PREVENTIVO' | 'CORRECTIVO'
+  description: string
+  serviceDate: string
+  engineHours: number
+  parts: string | null
+  cost: number | null
+  currency: Currency | null
 }
 
 export interface TrackPoint {

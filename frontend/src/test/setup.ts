@@ -9,6 +9,8 @@ globalThis.ResizeObserver = class {
   disconnect() {}
 }
 
+Element.prototype.scrollIntoView = () => {}
+
 globalThis.matchMedia = (query) =>
   Object.assign(new EventTarget(), {
     matches: false,

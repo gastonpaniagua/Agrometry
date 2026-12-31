@@ -25,7 +25,9 @@ public class AlertRuleRepository {
     public Map<AlertType, AlertRule> findEffective(UUID organizationId, UUID machineId) {
         Map<AlertType, AlertRule> rules = new EnumMap<>(AlertType.class);
         for (AlertType type : AlertType.values()) {
-            rules.put(type, type.initialRule());
+            if (type.hasRule()) {
+                rules.put(type, type.initialRule());
+            }
         }
         jdbcClient.sql("""
                 SELECT type, threshold, min_duration_seconds, severity, enabled, machine_id

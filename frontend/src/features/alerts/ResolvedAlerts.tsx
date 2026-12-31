@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Warning } from '@/components/Warning'
 import { formatDayTime, formatDuration } from '@/lib/format'
-import { ALERT_INFO, formatAlertValue } from './alertInfo'
+import { alertTitle, formatAlertValue } from './alertInfo'
 
 const COLUMNS = ['Alerta', 'Máquina', 'Peor valor', 'Empezó', 'Duró', 'Cómo se cerró']
 
@@ -61,7 +61,7 @@ function ResolvedRow({ alert }: { alert: Alert }) {
   return (
     <tr className="border-b align-top last:border-b-0 *:px-3 *:py-[11px]">
       <th scope="row" className="font-semibold">
-        {ALERT_INFO[type].label}
+        {alertTitle(alert)}
       </th>
       <td>
         <Link to={`/maquinas/${alert.machineId}`} className="underline-offset-4 hover:underline">

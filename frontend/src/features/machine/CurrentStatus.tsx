@@ -22,7 +22,7 @@ export function CurrentStatus({ machine, workingWidthM, alerts, fields, updatedA
   return (
     <section
       aria-label="Estado actual"
-      className="flex min-w-0 flex-col gap-4 rounded-lg bg-card p-5 lg:flex-[1_1_330px]"
+      className="flex min-w-0 flex-col gap-4 rounded-lg bg-card p-5"
     >
       <MachineNotices machine={machine} alerts={alerts} updatedAt={updatedAt} />
       {alerts.length > 0 && (

@@ -1,7 +1,7 @@
 import { divIcon, type DivIcon } from 'leaflet'
 import { Marker, Tooltip } from 'react-leaflet'
 import type { Alert, AlertSeverity, MachineStatus } from '@/api/types'
-import { ALERT_SEVERITY_LABELS, sensorAlerts, worstSeverity } from '@/features/alerts/alertInfo'
+import { ALERT_SEVERITY_LABELS, machineAlerts, worstSeverity } from '@/features/alerts/alertInfo'
 import { ALERT_BADGE_CLASSES } from '@/features/map/alertBadge'
 import { useMediaQuery } from '@/lib/useMediaQuery'
 import { statusInfo } from './status'
@@ -21,7 +21,7 @@ export function MachineMarker({ machine, alerts, selected = false, onSelect }: P
     return null
   }
   const { latitude, longitude } = machine.location
-  const severity = worstSeverity(sensorAlerts(alerts.filter(({ machineId }) => machineId === machine.machineId)))
+  const severity = worstSeverity(machineAlerts(alerts.filter(({ machineId }) => machineId === machine.machineId)))
   return (
     <Marker
       position={[latitude, longitude]}

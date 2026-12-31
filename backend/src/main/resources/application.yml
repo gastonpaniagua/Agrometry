@@ -33,6 +33,9 @@ agrometry:
   alerts:
     max-measurement-age: 5m
     max-measurement-gap: 2m
+  maintenance:
+    check-interval: 5m
+    zone: America/Argentina/Buenos_Aires
 
 management:
   endpoints:

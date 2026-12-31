@@ -29,9 +29,11 @@ public class AlertRepository {
 
     private static final String SELECT = """
             SELECT a.id, a.machine_id, m.code AS machine_code, a.type, a.severity, a.status, a.threshold,
-                   a.extreme_value, a.started_at, a.last_detected_at, a.resolved_at, u.full_name AS resolved_by_name
+                   a.extreme_value, a.maintenance_plan_id, p.name AS maintenance_plan_name, a.started_at,
+                   a.last_detected_at, a.resolved_at, u.full_name AS resolved_by_name
             FROM alerts a
             JOIN machines m ON m.id = a.machine_id
+            LEFT JOIN maintenance_plans p ON p.id = a.maintenance_plan_id
             LEFT JOIN users u ON u.id = a.resolved_by
             WHERE a.organization_id = :organizationId
             """;
@@ -59,7 +61,7 @@ public class AlertRepository {
                 VALUES (
                     :id, :organizationId, :machineId, :type, :severity, 'ACTIVA', CAST(:threshold AS numeric),
                     CAST(:extremeValue AS numeric), :startedAt, :detectedAt, :createdAt)
-                ON CONFLICT (machine_id, type) WHERE status = 'ACTIVA' DO UPDATE SET
+                ON CONFLICT (machine_id, type) WHERE status = 'ACTIVA' AND maintenance_plan_id IS NULL DO UPDATE SET
                     last_detected_at = GREATEST(current.last_detected_at, EXCLUDED.last_detected_at),
                     extreme_value = %s(current.extreme_value, EXCLUDED.extreme_value)
                 """.formatted(worst))
@@ -73,6 +75,42 @@ public class AlertRepository {
                 .param("startedAt", utc(startedAt))
                 .param("detectedAt", utc(detectedAt))
                 .param("createdAt", utc(Instant.now()))
+                .update();
+    }
+
+    /** Una sola alerta activa por plan. Pasa de advertencia a crítica cuando el servicio vence. */
+    public void raiseMaintenance(
+            UUID organizationId, UUID machineId, UUID planId, AlertSeverity severity, Instant detectedAt) {
+        jdbcClient.sql("""
+                INSERT INTO alerts AS current (
+                    id, organization_id, machine_id, maintenance_plan_id, type, severity, status,
+                    started_at, last_detected_at, created_at)
+                VALUES (
+                    :id, :organizationId, :machineId, :planId, 'MANTENIMIENTO', :severity, 'ACTIVA',
+                    :detectedAt, :detectedAt, :detectedAt)
+                ON CONFLICT (maintenance_plan_id) WHERE status = 'ACTIVA' AND maintenance_plan_id IS NOT NULL
+                DO UPDATE SET
+                    severity = EXCLUDED.severity,
+                    last_detected_at = GREATEST(current.last_detected_at, EXCLUDED.last_detected_at)
+                """)
+                .param("id", UUID.randomUUID())
+                .param("organizationId", organizationId)
+                .param("machineId", machineId)
+                .param("planId", planId)
+                .param("severity", severity.name())
+                .param("detectedAt", utc(detectedAt))
+                .update();
+    }
+
+    /** Sin usuario, queda como resuelta sola. */
+    public void resolveMaintenance(UUID planId, UUID userId, Instant resolvedAt) {
+        jdbcClient.sql("""
+                UPDATE alerts SET status = 'RESUELTA', resolved_at = :resolvedAt, resolved_by = CAST(:userId AS uuid)
+                WHERE maintenance_plan_id = :planId AND status = 'ACTIVA'
+                """)
+                .param("planId", planId)
+                .param("userId", userId)
+                .param("resolvedAt", utc(resolvedAt))
                 .update();
     }
 
@@ -156,6 +194,8 @@ public class AlertRepository {
                 type.condition(),
                 rs.getBigDecimal("threshold"),
                 rs.getBigDecimal("extreme_value"),
+                rs.getObject("maintenance_plan_id", UUID.class),
+                rs.getString("maintenance_plan_name"),
                 instant(rs, "started_at"),
                 instant(rs, "last_detected_at"),
                 instant(rs, "resolved_at"),

@@ -41,6 +41,12 @@ export const ALERT_INFO: Record<AlertType, AlertInfo> = {
     purpose: 'La máquina conserva su último estado y ubicación.',
     problem: 'Sin comunicación',
   },
+  MANTENIMIENTO: {
+    label: 'Mantenimiento',
+    unit: '',
+    purpose: 'Avisa cuando se acerca o vence un servicio.',
+    problem: 'Mantenimiento',
+  },
 }
 
 export const SEVERITY_LABELS: Record<AlertSeverity, string> = {
@@ -64,8 +70,18 @@ export const CONDITION_LABELS: Record<AlertCondition, string> = {
   MENOR_QUE: 'Menos de',
 }
 
+/** En mantenimiento, la severidad indica si el servicio ya venció. */
+export function alertLabel({ type, severity }: Alert): string {
+  if (type !== 'MANTENIMIENTO') return ALERT_INFO[type].label
+  return severity === 'CRITICA' ? 'Servicio vencido' : 'Servicio próximo'
+}
+
+/** Igual que `alertLabel`, pero dice de qué servicio se trata. */
+export const alertTitle = (alert: Alert) =>
+  alert.maintenancePlanName ? `${alertLabel(alert)}: ${alert.maintenancePlanName}` : alertLabel(alert)
+
 /** La falta de comunicación ya se muestra con la conectividad. */
-export const sensorAlerts = (alerts: Alert[]) => alerts.filter(({ type }) => type !== 'SIN_COMUNICACION')
+export const machineAlerts = (alerts: Alert[]) => alerts.filter(({ type }) => type !== 'SIN_COMUNICACION')
 
 export function worstSeverity(alerts: Alert[]): AlertSeverity | null {
   if (alerts.length === 0) return null
@@ -78,7 +94,9 @@ export const formatAlertValue = (type: AlertType, value: number) =>
   `${formatPrecise(value)} ${ALERT_INFO[type].unit}`
 
 /** Por ejemplo: "Motor a más de 105 °C desde las 14:21". */
-export function describeProblem({ type, threshold, startedAt }: Alert, now: number): string {
+export function describeProblem(alert: Alert, now: number): string {
+  const { type, threshold, startedAt } = alert
+  if (type === 'MANTENIMIENTO') return alertTitle(alert)
   const { problem } = ALERT_INFO[type]
   const limit = threshold === null ? '' : ` ${formatAlertValue(type, threshold)}`
   return `${problem}${limit} desde ${formatMoment(startedAt, now)}`

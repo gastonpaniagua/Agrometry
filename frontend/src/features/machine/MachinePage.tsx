@@ -15,6 +15,8 @@ import { Page } from '@/components/Page'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Warning } from '@/components/Warning'
 import { MACHINE_TYPE_LABELS } from '@/features/fleet/status'
+import { MachineMaintenance } from '@/features/maintenance/MachineMaintenance'
+import { ServiceHistory } from '@/features/maintenance/ServiceHistory'
 import { formatTime } from '@/lib/format'
 import { isLive, parseRange } from '@/lib/timeRange'
 import { CurrentStatus } from './CurrentStatus'
@@ -96,15 +98,19 @@ function MachineDetail({ machineId }: { machineId: string }) {
         ) : (
           !activity.isError && <Skeleton className="h-[470px] lg:flex-[999_1_520px]" />
         )}
-        {status.data && (
-          <CurrentStatus
-            machine={status.data}
-            workingWidthM={machine.data?.workingWidthM ?? null}
-            alerts={machineAlerts}
-            fields={fields.data ?? []}
-            updatedAt={status.dataUpdatedAt}
-          />
-        )}
+        <div className="flex min-w-0 flex-col gap-5 lg:flex-[1_1_330px]">
+          {status.data && (
+            <CurrentStatus
+              machine={status.data}
+              workingWidthM={machine.data?.workingWidthM ?? null}
+              // El mantenimiento tiene su propio recuadro abajo.
+              alerts={machineAlerts.filter(({ type }) => type !== 'MANTENIMIENTO')}
+              fields={fields.data ?? []}
+              updatedAt={status.dataUpdatedAt}
+            />
+          )}
+          <MachineMaintenance machineId={machineId} />
+        </div>
       </div>
       {activity.data && (
         <div className={fading}>
@@ -116,6 +122,7 @@ function MachineDetail({ machineId }: { machineId: string }) {
           />
         </div>
       )}
+      <ServiceHistory machineId={machineId} />
     </Page>
   )
 }

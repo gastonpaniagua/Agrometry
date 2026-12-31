@@ -2,6 +2,7 @@ package com.agrometry.alerts.service;
 
 import com.agrometry.alerts.dto.AlertResponse;
 import com.agrometry.alerts.model.AlertStatus;
+import com.agrometry.alerts.model.AlertType;
 import com.agrometry.alerts.repository.AlertConditionRepository;
 import com.agrometry.alerts.repository.AlertRepository;
 import com.agrometry.common.error.ConflictException;
@@ -47,6 +48,10 @@ public class AlertService {
     @Transactional
     public AlertResponse resolve(UUID id) {
         AlertResponse alert = find(id);
+        if (alert.type() == AlertType.MANTENIMIENTO) {
+            // Cerrarla a mano no serviría: el plan sigue vencido y volvería a avisar en la próxima revisión.
+            throw new ConflictException("Esta alerta se resuelve al registrar el servicio");
+        }
         if (!alertRepository.resolveManually(currentUser.organizationId(), id, currentUser.id(), Instant.now())) {
             throw new ConflictException("La alerta ya estaba resuelta");
         }

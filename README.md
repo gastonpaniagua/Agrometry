@@ -2,7 +2,7 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
-**Estado:** etapa 4 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. De la etapa 5 ya están las alertas; sigue el mantenimiento.
+**Estado:** etapa 5 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. También las alertas y el mantenimiento preventivo. Sigue operaciones y analítica.
 
 ## Stack
 
@@ -42,7 +42,7 @@ Requisitos: Java 21, Node.js 24 y Docker. Los comandos son para PowerShell.
    .\mvnw spring-boot:run "-Dspring-boot.run.profiles=demo"
    ```
 
-   Carga dos establecimientos en Córdoba con sus lotes y tres máquinas con operador y dispositivo. Se ingresa con `demo@agrometry.local` y la clave definida en `DEMO_ADMIN_PASSWORD`. Si los datos ya existen, no los duplica.
+   Carga dos establecimientos en Córdoba con sus lotes y tres máquinas con operador, dispositivo y un plan de mantenimiento cada una: uno vencido, uno próximo y uno al día. Se ingresa con `demo@agrometry.local` y la clave definida en `DEMO_ADMIN_PASSWORD`. Si los datos ya existen, no los duplica.
 
 5. Con el backend en perfil `demo`, iniciar el simulador desde la carpeta `simulator` (requiere Python 3.10 o posterior):
 
@@ -105,6 +105,9 @@ npm run build
 | GET | `/api/fleet/overview` | Resumen y estado de las máquinas activas: todos |
 | GET | `/api/alerts` | Alertas, primero las activas: todos. Se filtra con `status` y `machineId` |
 | PATCH | `/api/alerts/{id}/resolve` | Resolver a mano: administrador, gerente y técnico |
+| GET, POST | `/api/maintenance/plans` | Planes, primero los más urgentes. Consulta: todos. Alta: administrador, gerente y técnico. Se filtra con `machineId` |
+| PUT | `/api/maintenance/plans/{id}` | Cambiar un plan o darlo de baja: administrador, gerente y técnico |
+| GET, POST | `/api/maintenance/records` | Servicios realizados. Consulta: todos. Alta: administrador, gerente y técnico. Se filtra con `machineId` |
 | GET | `/api/alert-rules` | Reglas vigentes: todos. Con `machineId`, las de esa máquina |
 | PUT, DELETE | `/api/alert-rules/{type}` | Cambiar una regla o volver a la anterior: administrador y gerente. Con `machineId`, solo para esa máquina |
 
@@ -156,6 +159,18 @@ Los valores son ilustrativos y se cambian desde el dashboard, para toda la flota
 
 El detalle está en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
 
+### Mantenimiento
+
+Un plan se repite cada cierta cantidad de horas, de días o de ambas, y vence lo que ocurra primero. Las horas actuales son el mayor valor entre las cargadas a mano y el último horómetro recibido.
+
+| Estado | Intervalo usado |
+|---|---|
+| `AL_DIA` | menos del 85 % |
+| `PROXIMO` | desde el 85 %. Genera una advertencia |
+| `VENCIDO` | 100 % o más. La misma alerta pasa a crítica |
+
+La alerta se resuelve al registrar el servicio, no a mano. Un servicio sin plan se guarda como correctivo.
+
 ### Simulador
 
 Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el ancho de labor. Cada máquina cambia de escenario cada 5 minutos. Para usar uno solo:
@@ -174,7 +189,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 2. **Flota (lista):** clientes, establecimientos, lotes, máquinas, operadores y dispositivos.
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
-5. **Alertas (lista) y mantenimiento:** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
+5. **Alertas y mantenimiento (lista):** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
 6. **Operaciones y analítica:** órdenes de trabajo, hectáreas, consumo y ralentí.
 
 ## Decisiones técnicas
@@ -193,6 +208,9 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Alertas sin repetir:** un índice único parcial permite una sola alerta activa por máquina y tipo; si la condición sigue, se actualiza la existente.
 - **Alertas sin datos viejos:** solo se evalúa la medición más nueva y de hasta 5 minutos. La duración vuelve a contar si faltan más de 2 minutos de datos.
 - **Reglas fuera de la ingesta:** se evalúan con un evento, después de guardar. Una falla en una regla no hace perder la medición.
+- **Estado de mantenimiento calculado:** no se guarda, porque cambia solo con el paso de los días. Se obtiene al consultar, a partir del último servicio y las horas actuales.
+- **Una alerta por plan:** en mantenimiento la unicidad es por plan y no por máquina, para que un servicio vencido no oculte a otro.
+- **Fechas de servicio en hora argentina:** son días y no instantes. En UTC, un servicio cargado a las 22 quedaría con la fecha del día siguiente.
 - **Consultas reducidas en la base:** un día de una máquina son unos 17.000 eventos. PostgreSQL los reduce a 2000 puntos para el recorrido y a 300 intervalos para los gráficos, usando el índice por máquina y fecha.
 - **Cortes a la vista:** el recorrido y los gráficos se interrumpen si faltan más de 5 minutos de datos, en lugar de unir los extremos.
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.

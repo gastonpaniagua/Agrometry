@@ -96,6 +96,8 @@ const overheating: Alert = {
   condition: 'MAYOR_QUE',
   threshold: 105,
   extremeValue: 112.4,
+  maintenancePlanId: null,
+  maintenancePlanName: null,
   startedAt: '2026-12-30T14:05:00Z',
   lastDetectedAt: '2026-12-30T14:08:00Z',
   resolvedAt: null,

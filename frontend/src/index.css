@@ -32,6 +32,8 @@
     --color-critical-soft: var(--critical-soft);
     --color-warning: var(--warning);
     --color-warning-soft: var(--warning-soft);
+    --color-success: var(--success);
+    --color-success-soft: var(--success-soft);
     --color-land: var(--land);
     --color-destructive: var(--destructive);
     --color-accent-foreground: var(--accent-foreground);
@@ -96,6 +98,8 @@
     --critical-soft: #fde8e8;
     --warning: #7c3a06;
     --warning-soft: #fdf0d5;
+    --success: #14532d;
+    --success-soft: #e0eee3;
     --land: #2a3a2c;
 }
 

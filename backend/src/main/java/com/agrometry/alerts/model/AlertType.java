@@ -14,12 +14,21 @@ public enum AlertType {
             TelemetryPayload::oilPressureBar, AlertCondition.MENOR_QUE, "1", 10, AlertSeverity.CRITICA, true),
     TENSION_BATERIA(
             TelemetryPayload::batteryVoltage, AlertCondition.MENOR_QUE, "12.5", 60, AlertSeverity.ADVERTENCIA, true),
-    SIN_COMUNICACION(AlertSeverity.ADVERTENCIA);
+    SIN_COMUNICACION(AlertSeverity.ADVERTENCIA),
+    /** Sin regla: depende de los planes de cada máquina. */
+    MANTENIMIENTO;
 
     private final Function<TelemetryPayload, BigDecimal> sensor;
     private final AlertCondition condition;
     private final boolean requiresRunningEngine;
     private final AlertRule initialRule;
+
+    AlertType() {
+        this.sensor = null;
+        this.condition = null;
+        this.requiresRunningEngine = false;
+        this.initialRule = null;
+    }
 
     AlertType(AlertSeverity severity) {
         this.sensor = null;
@@ -57,6 +66,10 @@ public enum AlertType {
     /** Con el motor apagado, la presión de aceite es cero y la batería no carga: no son fallas. */
     public boolean requiresRunningEngine() {
         return requiresRunningEngine;
+    }
+
+    public boolean hasRule() {
+        return initialRule != null;
     }
 
     public AlertRule initialRule() {

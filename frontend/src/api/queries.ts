@@ -10,6 +10,8 @@ import type {
   FleetOverview,
   Machine,
   MachineStatus,
+  MaintenancePlan,
+  MaintenanceRecord,
   Page,
   TelemetrySeries,
   TrackPoint,
@@ -17,6 +19,7 @@ import type {
 
 const REFRESH_INTERVAL_MS = 5_000
 const RANGE_REFRESH_INTERVAL_MS = 15_000
+const MAINTENANCE_REFRESH_INTERVAL_MS = 60_000
 const REFERENCE_DATA_STALE_MS = 5 * 60_000
 
 export const currentUserQuery = queryOptions({
@@ -79,6 +82,25 @@ export const alertRulesQuery = (machineId: string) =>
       apiFetch<AlertRule[]>(machineId ? `/alert-rules?machineId=${encodeURIComponent(machineId)}` : '/alert-rules', {
         signal,
       }),
+  })
+
+/** Vienen ordenados del más urgente al menos urgente. */
+export const maintenancePlansQuery = queryOptions({
+  queryKey: ['maintenance', 'plans'],
+  queryFn: ({ signal }) => apiFetch<MaintenancePlan[]>('/maintenance/plans', { signal }),
+  refetchInterval: MAINTENANCE_REFRESH_INTERVAL_MS,
+})
+
+/** Sin máquina, son los servicios de toda la flota. */
+export const maintenanceRecordsQuery = (machineId: string) =>
+  infiniteQueryOptions({
+    queryKey: ['maintenance', 'records', machineId],
+    queryFn: ({ pageParam, signal }) => {
+      const params = new URLSearchParams({ page: String(pageParam), ...(machineId && { machineId }) })
+      return apiFetch<Page<MaintenanceRecord>>(`/maintenance/records?${params}`, { signal })
+    },
+    initialPageParam: 0,
+    getNextPageParam: ({ page, totalPages }) => (page + 1 < totalPages ? page + 1 : undefined),
   })
 
 /** Recorrido y serie se piden juntos para que el mapa y los gráficos muestren el mismo período. */

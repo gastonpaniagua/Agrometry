@@ -10,7 +10,7 @@ import { Warning } from '@/components/Warning'
 import { statusInfo } from '@/features/fleet/status'
 import { describePlace } from '@/features/map/geometry'
 import { formatElapsed, formatMoment } from '@/lib/format'
-import { ALERT_INFO, formatAlertValue, SEVERITY_CLASSES, SEVERITY_LABELS } from './alertInfo'
+import { ALERT_INFO, alertLabel, formatAlertValue, SEVERITY_CLASSES, SEVERITY_LABELS } from './alertInfo'
 import { AlertMap } from './AlertMap'
 
 export function ActiveAlerts({ alerts, updatedAt }: { alerts: Alert[]; updatedAt: number }) {
@@ -36,7 +36,7 @@ export function ActiveAlerts({ alerts, updatedAt }: { alerts: Alert[]; updatedAt
         <ul aria-label="Alertas activas" className="flex flex-col gap-3.5">
           {alerts.map((alert) => {
             const machine = machineOf(alert)
-            const { label } = ALERT_INFO[alert.type]
+            const label = alertLabel(alert)
             return (
               <li
                 key={alert.id}
@@ -74,7 +74,15 @@ export function ActiveAlerts({ alerts, updatedAt }: { alerts: Alert[]; updatedAt
                   >
                     Ver máquina
                   </ButtonLink>
-                  {canServiceMachines(user) && (
+                  {canServiceMachines(user) && alert.maintenancePlanId && (
+                    <ButtonLink
+                      to={`/mantenimiento?plan=${alert.maintenancePlanId}`}
+                      aria-label={`Registrar servicio: ${alert.maintenancePlanName} de ${alert.machineCode}`}
+                    >
+                      Registrar servicio
+                    </ButtonLink>
+                  )}
+                  {canServiceMachines(user) && !alert.maintenancePlanId && (
                     <Button
                       aria-label={`Marcar resuelta: ${label} de ${alert.machineCode}`}
                       disabled={resolve.isPending}
@@ -100,7 +108,11 @@ export function ActiveAlerts({ alerts, updatedAt }: { alerts: Alert[]; updatedAt
   )
 }
 
-function describeEvidence({ type, condition, threshold, extremeValue }: Alert, machine: MachineStatus | undefined) {
+function describeEvidence(alert: Alert, machine: MachineStatus | undefined) {
+  const { type, condition, threshold, extremeValue, maintenancePlanName } = alert
+  if (maintenancePlanName) {
+    return `${maintenancePlanName}. Se cierra al registrar el servicio.`
+  }
   if (condition && threshold !== null && extremeValue !== null) {
     const verb = condition === 'MAYOR_QUE' ? 'Llegó a' : 'Bajó a'
     return `${verb} ${formatAlertValue(type, extremeValue)}. El límite es ${formatAlertValue(type, threshold)}.`

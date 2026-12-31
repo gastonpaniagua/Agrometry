@@ -1,5 +1,5 @@
 import type { Alert, Field, MachineStatus } from '@/api/types'
-import { ALERT_INFO, bySeverity, sensorAlerts } from '@/features/alerts/alertInfo'
+import { alertLabel, bySeverity, machineAlerts } from '@/features/alerts/alertInfo'
 import { describePlace } from '@/features/map/geometry'
 import { formatElapsed, formatNumber } from '@/lib/format'
 import { StatusDot } from './StatusDot'
@@ -73,8 +73,8 @@ interface MachineNotesProps {
 /** Si algo requiere atención, ocupa el lugar de la ubicación. */
 function MachineNotes({ machine, alerts, fields, updatedAt }: MachineNotesProps) {
   const offline = machine.connectivity === 'SIN_COMUNICACION'
-  const measured = sensorAlerts(alerts).toSorted(bySeverity)
-  if (!offline && measured.length === 0) {
+  const notices = machineAlerts(alerts).toSorted(bySeverity)
+  if (!offline && notices.length === 0) {
     return <span className="text-[15px] text-muted-foreground">{describePlace(machine.location, fields)}</span>
   }
   return (
@@ -85,9 +85,9 @@ function MachineNotes({ machine, alerts, fields, updatedAt }: MachineNotesProps)
           {machine.lastCommunicationAt && `, ${formatElapsed(machine.lastCommunicationAt, updatedAt)}`}
         </span>
       )}
-      {measured.map(({ id, type, severity }) => (
-        <span key={id} className={severity === 'CRITICA' ? 'text-destructive' : 'text-warning'}>
-          {ALERT_INFO[type].label}
+      {notices.map((alert) => (
+        <span key={alert.id} className={alert.severity === 'CRITICA' ? 'text-destructive' : 'text-warning'}>
+          {alertLabel(alert)}
         </span>
       ))}
     </span>

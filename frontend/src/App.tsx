@@ -10,6 +10,7 @@ import { AppLayout } from '@/components/AppLayout'
 const FleetPage = lazy(() => import('@/features/fleet/FleetPage'))
 const AlertsPage = lazy(() => import('@/features/alerts/AlertsPage'))
 const AlertRulesPage = lazy(() => import('@/features/alerts/AlertRulesPage'))
+const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage'))
 const MachinePage = lazy(() => import('@/features/machine/MachinePage'))
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
               <Route path="maquinas/:machineId" element={<MachinePage />} />
               <Route path="alertas" element={<AlertsPage />} />
               <Route path="alertas/reglas" element={<AlertRulesPage />} />
+              <Route path="mantenimiento" element={<MaintenancePage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

@@ -4,3 +4,5 @@ agrometry:
   telemetry:
     offline-threshold: 2m
     connectivity-check-interval: 15s
+  maintenance:
+    check-interval: 15s

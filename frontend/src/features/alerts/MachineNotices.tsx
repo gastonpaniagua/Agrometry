@@ -1,7 +1,7 @@
 import type { Alert, MachineStatus } from '@/api/types'
 import { CONNECTION_LABELS, connectionOf } from '@/features/fleet/status'
 import { formatElapsed } from '@/lib/format'
-import { bySeverity, describeProblem, sensorAlerts, SEVERITY_CLASSES } from './alertInfo'
+import { bySeverity, describeProblem, machineAlerts, SEVERITY_CLASSES } from './alertInfo'
 
 interface Props {
   machine: MachineStatus
@@ -13,8 +13,8 @@ interface Props {
 /** Avisos de una máquina: primero la falta de comunicación y después sus alertas, de más a menos grave. */
 export function MachineNotices({ machine, alerts, updatedAt }: Props) {
   const connection = connectionOf(machine)
-  const measured = sensorAlerts(alerts).toSorted(bySeverity)
-  if (connection === 'EN_LINEA' && measured.length === 0) return null
+  const notices = machineAlerts(alerts).toSorted(bySeverity)
+  if (connection === 'EN_LINEA' && notices.length === 0) return null
 
   return (
     <ul className="grid gap-2 font-semibold *:rounded-md *:px-3 *:py-2.5">
@@ -26,7 +26,7 @@ export function MachineNotices({ machine, alerts, updatedAt }: Props) {
           último que informó.
         </li>
       )}
-      {measured.map((alert) => (
+      {notices.map((alert) => (
         <li key={alert.id} className={SEVERITY_CLASSES[alert.severity]}>
           {describeProblem(alert, updatedAt)}
         </li>

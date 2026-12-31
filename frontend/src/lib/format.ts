@@ -10,11 +10,16 @@ const dayTimeFormat = new Intl.DateTimeFormat(LOCALE, {
   minute: '2-digit',
   hourCycle: 'h23',
 })
+// Las fechas sin hora se interpretan en UTC: mostrarlas en hora local las correría un día.
+const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeZone: 'UTC' })
 const relativeFormat = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' })
 const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 })
 const preciseFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 })
 
 export const formatDateTime = (value: string | number) => dateTimeFormat.format(new Date(value))
+
+/** Para fechas sin hora, como "2026-12-30". */
+export const formatDate = (value: string) => dateFormat.format(new Date(value))
 
 export const formatTime = (timestamp: number) => timeFormat.format(timestamp)
 

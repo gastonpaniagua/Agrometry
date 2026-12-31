@@ -16,10 +16,17 @@ import com.agrometry.fleet.entity.Machine;
 import com.agrometry.fleet.entity.MachineType;
 import com.agrometry.fleet.entity.Operator;
 import com.agrometry.fleet.entity.OperatorAssignment;
+import com.agrometry.maintenance.config.MaintenanceProperties;
+import com.agrometry.maintenance.entity.MaintenancePlan;
+import com.agrometry.maintenance.entity.MaintenanceRecord;
+import com.agrometry.maintenance.model.Currency;
+import com.agrometry.maintenance.repository.MaintenanceQueryRepository;
 import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +50,8 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final EntityManager entityManager;
+    private final MaintenanceQueryRepository maintenanceQueryRepository;
+    private final MaintenanceProperties maintenanceProperties;
     private final String adminPassword;
 
     public DemoDataSeeder(
@@ -50,11 +59,15 @@ public class DemoDataSeeder implements ApplicationRunner {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             EntityManager entityManager,
+            MaintenanceQueryRepository maintenanceQueryRepository,
+            MaintenanceProperties maintenanceProperties,
             @Value("${agrometry.demo.admin-password}") String adminPassword) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.entityManager = entityManager;
+        this.maintenanceQueryRepository = maintenanceQueryRepository;
+        this.maintenanceProperties = maintenanceProperties;
         this.adminPassword = adminPassword;
     }
 
@@ -63,8 +76,13 @@ public class DemoDataSeeder implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         if (userRepository.existsByEmail(ADMIN_EMAIL)) {
             log.info("Los datos de demo ya estaban cargados");
-            return;
+        } else {
+            seedOrganization();
         }
+        seedMaintenance(userRepository.findByEmail(ADMIN_EMAIL).orElseThrow());
+    }
+
+    private void seedOrganization() {
         if (adminPassword.isBlank()) {
             throw new IllegalStateException("Definí DEMO_ADMIN_PASSWORD para usar el perfil demo");
         }
@@ -104,6 +122,62 @@ public class DemoDataSeeder implements ApplicationRunner {
                 "10.70", "María Gómez", "AGM-0002");
         machine(organizationId, "PULVERIZADORA-001", MachineType.SPRAYER, "PLA", "MAP II 3250", 2020, 180, "3120.0",
                 "32.00", "Luis Fernández", "AGM-0003");
+    }
+
+    /** Va aparte para completar las demos creadas antes de que existiera el mantenimiento. */
+    private void seedMaintenance(User admin) {
+        UUID organizationId = admin.getOrganization().getId();
+        if (!maintenanceQueryRepository.findPlans(organizationId, null, true).isEmpty()) {
+            return;
+        }
+        servicedPlan(admin, "TRACTOR-001", "Aceite y filtros de motor", 250, 365, 60, "263", "385000");
+        servicedPlan(admin, "COSECHADORA-001", "Engrase general", 50, null, 12, "44", "48000");
+        servicedPlan(admin, "PULVERIZADORA-001", "Filtros y picos", null, 180, 40, "35", "96000");
+        machineId(organizationId, "PULVERIZADORA-001").ifPresent(machineId -> entityManager.persist(
+                service(admin, machineId, null, "Cambio de bomba", 27, "22", "Bomba centrífuga", "1150", Currency.USD)));
+    }
+
+    private void servicedPlan(
+            User admin, String machineCode, String name, Integer intervalHours, Integer intervalDays,
+            int daysAgo, String hoursAgo, String cost) {
+        UUID organizationId = admin.getOrganization().getId();
+        machineId(organizationId, machineCode).ifPresent(machineId -> {
+            MaintenancePlan plan = new MaintenancePlan(
+                    organizationId, machineId, daysBeforeToday(daysAgo), hoursBefore(organizationId, machineId, hoursAgo));
+            plan.update(name, intervalHours, intervalDays);
+            entityManager.persist(plan);
+            entityManager.persist(
+                    service(admin, machineId, plan.getId(), name, daysAgo, hoursAgo, null, cost, Currency.ARS));
+        });
+    }
+
+    private MaintenanceRecord service(
+            User admin, UUID machineId, UUID planId, String description, int daysAgo, String hoursAgo,
+            String parts, String cost, Currency currency) {
+        UUID organizationId = admin.getOrganization().getId();
+        return new MaintenanceRecord(
+                organizationId, machineId, planId, description, daysBeforeToday(daysAgo),
+                hoursBefore(organizationId, machineId, hoursAgo), parts, new BigDecimal(cost), currency, admin.getId());
+    }
+
+    private LocalDate daysBeforeToday(int days) {
+        return maintenanceProperties.today().minusDays(days);
+    }
+
+    /** Relativas a las horas actuales, porque en una demo en uso el simulador ya las hizo avanzar. */
+    private BigDecimal hoursBefore(UUID organizationId, UUID machineId, String hours) {
+        return maintenanceQueryRepository.findCurrentHours(organizationId, machineId)
+                .subtract(new BigDecimal(hours))
+                .max(BigDecimal.ZERO);
+    }
+
+    private Optional<UUID> machineId(UUID organizationId, String code) {
+        return entityManager.createQuery(
+                        "select m.id from Machine m where m.organizationId = :organizationId and m.code = :code", UUID.class)
+                .setParameter("organizationId", organizationId)
+                .setParameter("code", code)
+                .getResultStream()
+                .findFirst();
     }
 
     private Establishment establishment(UUID organizationId, String clientName, String name, String locality) {

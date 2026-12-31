@@ -11,7 +11,7 @@ Plan aprobado. La parte A cubre las alertas; la parte B, el mantenimiento.
 - Página de alertas, contador en el encabezado, avisos en la flota y en el detalle, y edición de reglas.
 - Tests 1 a 5 y los casos de alertas del 7.
 
-## Parte B: mantenimiento
+## Parte B: mantenimiento (hecha)
 
 - Migración V7: `maintenance_plans`, `maintenance_records` y último horómetro en `machine_status`.
 - Horas actuales: el mayor entre el valor cargado a mano y el último horómetro recibido.
@@ -35,6 +35,10 @@ Plan aprobado. La parte A cubre las alertas; la parte B, el mantenimiento.
 - **Cierre:** automático cuando el valor es normal durante el mismo tiempo que exige la regla. Tras un cierre manual, si el problema sigue, vuelve a avisar al cumplirse la duración.
 - **Motor encendido:** la presión de aceite y la batería no se evalúan con el motor apagado.
 - **Permisos:** consultan todos. Administrador, gerente y técnico resuelven alertas y gestionan mantenimiento. Las reglas las editan administrador y gerente.
+
+- **Servicio próximo:** desde el 85 % del intervalo, sea en horas o en días.
+- **Avisos de mantenimiento:** suman en el contador de Alertas y no se resuelven a mano, porque volverían a aparecer mientras el servicio siga pendiente.
+- **Último servicio:** es el de fecha más nueva, no el último cargado. Entre dos del mismo día vale el último cargado, que permite corregir un error.
 
 ## Tests
 

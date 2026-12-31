@@ -35,6 +35,9 @@ export function AppLayout() {
           >
             Alertas
           </NavItem>
+          <NavItem to="/mantenimiento" active={pathname.startsWith('/mantenimiento')}>
+            Mantenimiento
+          </NavItem>
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-x-4 text-[15px] text-[#cfd9d0]">
           {user && (
