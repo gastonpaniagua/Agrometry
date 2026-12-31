@@ -82,6 +82,11 @@ public class UserService {
         return UserResponse.from(user);
     }
 
+    @Transactional(readOnly = true)
+    public void requireInCurrentOrganization(UUID id) {
+        findInCurrentOrganization(id);
+    }
+
     private User findInCurrentOrganization(UUID id) {
         return userRepository.findByIdAndOrganizationId(id, currentUser.organizationId())
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
