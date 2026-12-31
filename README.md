@@ -116,8 +116,8 @@ Los dispositivos publican en `org/{organizationId}/devices/{serialNumber}/teleme
 {
   "sequenceNumber": 1204,
   "measuredAt": "2026-12-30T14:05:00Z",
-  "latitude": -33.0441,
-  "longitude": -64.3862,
+  "latitude": -33.0791,
+  "longitude": -64.1882,
   "speedKmh": 8.2,
   "headingDeg": 92,
   "engineRpm": 2000,

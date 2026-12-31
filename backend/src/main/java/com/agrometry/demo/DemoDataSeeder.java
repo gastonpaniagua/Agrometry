@@ -82,11 +82,11 @@ public class DemoDataSeeder implements ApplicationRunner {
     private void seedFields(UUID organizationId) {
         Establishment north = establishment(organizationId, "Agropecuaria El Ceibo", "Campo Norte", "Río Cuarto, Córdoba");
         field(north, "Lote 1", "Maíz", List.of(
-                position(-64.3920, -33.0480), position(-64.3805, -33.0492), position(-64.3796, -33.0405),
-                position(-64.3911, -33.0393), position(-64.3920, -33.0480)));
+                position(-64.1940, -33.0830), position(-64.1825, -33.0842), position(-64.1816, -33.0755),
+                position(-64.1931, -33.0743), position(-64.1940, -33.0830)));
         field(north, "Lote 2", "Soja", List.of(
-                position(-64.3795, -33.0493), position(-64.3690, -33.0504), position(-64.3681, -33.0417),
-                position(-64.3786, -33.0406), position(-64.3795, -33.0493)));
+                position(-64.1815, -33.0843), position(-64.1710, -33.0854), position(-64.1701, -33.0767),
+                position(-64.1806, -33.0756), position(-64.1815, -33.0843)));
 
         Establishment east = establishment(organizationId, "Estancia La Norteña", "La Esperanza", "Marcos Juárez, Córdoba");
         field(east, "Lote A", "Trigo", List.of(
