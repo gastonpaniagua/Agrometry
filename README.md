@@ -42,7 +42,7 @@ Requisitos: Java 21, Node.js 24 y Docker. Los comandos son para PowerShell.
    .\mvnw spring-boot:run "-Dspring-boot.run.profiles=demo"
    ```
 
-   Carga dos establecimientos en Córdoba con sus lotes y tres máquinas con operador, dispositivo y un plan de mantenimiento cada una: uno vencido, uno próximo y uno al día. Se ingresa con `demo@agrometry.local` y la clave definida en `DEMO_ADMIN_PASSWORD`. Si los datos ya existen, no los duplica.
+   Carga dos establecimientos en Córdoba con sus lotes y tres máquinas con operador, dispositivo y un plan de mantenimiento cada una: uno vencido, uno próximo y uno al día. También carga órdenes de trabajo en curso, pendientes y terminadas, con sus recorridos anteriores. Se ingresa con `demo@agrometry.local` y la clave definida en `DEMO_ADMIN_PASSWORD`. Si los datos ya existen, no los duplica.
 
 5. Con el backend en perfil `demo`, iniciar el simulador desde la carpeta `simulator` (requiere Python 3.10 o posterior):
 
@@ -173,7 +173,7 @@ La alerta se resuelve al registrar el servicio, no a mano. Un servicio sin plan 
 
 ### Órdenes de trabajo
 
-Una orden pasa por `PENDIENTE`, `EN_CURSO`, `PAUSADA` y `TERMINADA`, o se cancela. Mientras está en curso, cada minuto se estiman las hectáreas con el recorrido y el ancho de labor de la máquina. Sin ese ancho no se informan. El operador solo maneja las órdenes de la ficha vinculada a su usuario.
+Una orden pasa por `PENDIENTE`, `EN_CURSO`, `PAUSADA` y `TERMINADA`, o se cancela. Mientras está en curso, cada minuto se estiman las hectáreas con el recorrido y el ancho de labor de la máquina. Sin ese ancho no se informan. El operador solo maneja las órdenes de la ficha vinculada a su usuario. Se crean y se siguen en `/ordenes`, también desde el celular.
 
 ### Simulador
 
@@ -198,7 +198,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
 5. **Alertas y mantenimiento (lista):** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
-6. **Operaciones y analítica (en curso):** lista la API de órdenes de trabajo con hectáreas estimadas. Faltan su pantalla y los reportes de consumo y ralentí. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
+6. **Operaciones y analítica (en curso):** listas las órdenes de trabajo con hectáreas estimadas. Faltan los reportes de consumo y ralentí. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
 
 ## Decisiones técnicas
 

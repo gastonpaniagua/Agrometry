@@ -16,7 +16,7 @@ export function AppLayout() {
         <Link to="/" className="text-[22px] font-bold">
           Agrometry
         </Link>
-        <nav aria-label="Principal" className="flex flex-wrap gap-x-1">
+        <nav aria-label="Principal" className="flex flex-wrap max-sm:order-last max-sm:w-full sm:gap-x-1">
           <NavItem to="/" active={pathname === '/' || pathname.startsWith('/maquinas') || pathname === '/lotes'}>
             Flota
           </NavItem>
@@ -37,6 +37,9 @@ export function AppLayout() {
           </NavItem>
           <NavItem to="/mantenimiento" active={pathname.startsWith('/mantenimiento')}>
             Mantenimiento
+          </NavItem>
+          <NavItem to="/ordenes" active={pathname.startsWith('/ordenes')}>
+            Órdenes
           </NavItem>
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-x-4 text-[15px] text-[#cfd9d0]">
@@ -75,7 +78,7 @@ function NavItem({ to, active, badge, children }: NavItemProps) {
     <Link
       to={to}
       aria-current={active ? 'page' : undefined}
-      className={`flex min-h-11 items-center gap-2 px-2 sm:px-3 ${active ? 'font-semibold text-white' : 'text-[#cfd9d0] hover:text-white'}`}
+      className={`flex min-h-11 items-center gap-1.5 px-1.5 sm:gap-2 sm:px-3 ${active ? 'font-semibold text-white' : 'text-[#cfd9d0] hover:text-white'}`}
     >
       <span className={active ? 'underline decoration-3 underline-offset-8' : ''}>{children}</span>
       {badge}

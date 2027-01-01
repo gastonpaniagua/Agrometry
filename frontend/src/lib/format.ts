@@ -12,6 +12,8 @@ const dayTimeFormat = new Intl.DateTimeFormat(LOCALE, {
 })
 // Las fechas sin hora se interpretan en UTC: mostrarlas en hora local las correría un día.
 const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeZone: 'UTC' })
+const dayFormat = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' })
+const hectaresFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 })
 const relativeFormat = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' })
 const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 })
 const preciseFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 })
@@ -20,6 +22,9 @@ export const formatDateTime = (value: string | number) => dateTimeFormat.format(
 
 /** Para fechas sin hora, como "2026-12-30". */
 export const formatDate = (value: string) => dateFormat.format(new Date(value))
+
+/** "14/12", en hora local. */
+export const formatDay = (value: string) => dayFormat.format(new Date(value))
 
 export const formatTime = (timestamp: number) => timeFormat.format(timestamp)
 
@@ -46,6 +51,9 @@ export function formatDuration(from: string, to: string): string {
 }
 
 export const formatNumber = (value: number) => numberFormat.format(value)
+
+/** Sin decimales: es una estimación. */
+export const formatHectares = (value: number) => hectaresFormat.format(value)
 
 /** Para umbrales y valores de alertas, que admiten dos decimales. */
 export const formatPrecise = (value: number) => preciseFormat.format(value)

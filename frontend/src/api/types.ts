@@ -79,7 +79,44 @@ export interface Machine {
   model: string
   manufactureYear: number | null
   workingWidthM: number | null
-  currentOperator: { operatorName: string } | null
+  currentOperator: { operatorId: string; operatorName: string } | null
+}
+
+export interface Operator {
+  id: string
+  /** Usuario con el que ingresa; null si no tiene. */
+  userId: string | null
+  fullName: string
+}
+
+export type WorkTask = 'SIEMBRA' | 'PULVERIZACION' | 'COSECHA' | 'FERTILIZACION' | 'LABRANZA' | 'TRANSPORTE'
+
+export type WorkOrderStatus = 'PENDIENTE' | 'EN_CURSO' | 'PAUSADA' | 'TERMINADA' | 'CANCELADA'
+
+export interface WorkOrder {
+  id: string
+  task: WorkTask
+  crop: string | null
+  establishmentId: string
+  establishmentName: string
+  /** Solo puede faltar en un transporte. */
+  fieldId: string | null
+  fieldName: string | null
+  machineId: string
+  machineCode: string
+  operatorId: string
+  operatorName: string
+  /** Fecha sin hora, como "2026-12-30". */
+  plannedDate: string | null
+  notes: string | null
+  status: WorkOrderStatus
+  startedAt: string | null
+  finishedAt: string | null
+  targetHectares: number | null
+  /** null si falta el ancho de labor o todavía no se calculó. */
+  estimatedHectares: number | null
+  progressPct: number | null
+  progressUpdatedAt: string | null
 }
 
 export type AlertType =

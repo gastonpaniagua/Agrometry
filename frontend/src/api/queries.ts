@@ -12,14 +12,17 @@ import type {
   MachineStatus,
   MaintenancePlan,
   MaintenanceRecord,
+  Operator,
   Page,
   TelemetrySeries,
   TrackPoint,
+  WorkOrder,
 } from './types'
 
 const REFRESH_INTERVAL_MS = 5_000
 const RANGE_REFRESH_INTERVAL_MS = 15_000
 const MAINTENANCE_REFRESH_INTERVAL_MS = 60_000
+const ORDERS_REFRESH_INTERVAL_MS = 30_000
 const REFERENCE_DATA_STALE_MS = 5 * 60_000
 
 export const currentUserQuery = queryOptions({
@@ -43,6 +46,18 @@ export const fieldsQuery = queryOptions({
 export const establishmentsQuery = queryOptions({
   queryKey: ['establishments'],
   queryFn: ({ signal }) => fetchAllPages<Establishment>('/establishments', signal),
+  staleTime: REFERENCE_DATA_STALE_MS,
+})
+
+export const machinesQuery = queryOptions({
+  queryKey: ['machines'],
+  queryFn: ({ signal }) => fetchAllPages<Machine>('/machines', signal),
+  staleTime: REFERENCE_DATA_STALE_MS,
+})
+
+export const operatorsQuery = queryOptions({
+  queryKey: ['operators'],
+  queryFn: ({ signal }) => fetchAllPages<Operator>('/operators', signal),
   staleTime: REFERENCE_DATA_STALE_MS,
 })
 
@@ -102,6 +117,21 @@ export const maintenanceRecordsQuery = (machineId: string) =>
     initialPageParam: 0,
     getNextPageParam: ({ page, totalPages }) => (page + 1 < totalPages ? page + 1 : undefined),
   })
+
+/** Pendientes, en curso y pausadas, por fecha prevista. */
+export const openWorkOrdersQuery = queryOptions({
+  queryKey: ['work-orders', 'open'],
+  queryFn: ({ signal }) => fetchAllPages<WorkOrder>('/work-orders?status=PENDIENTE,EN_CURSO,PAUSADA', signal),
+  refetchInterval: ORDERS_REFRESH_INTERVAL_MS,
+})
+
+export const finishedWorkOrdersQuery = infiniteQueryOptions({
+  queryKey: ['work-orders', 'finished'],
+  queryFn: ({ pageParam, signal }) =>
+    apiFetch<Page<WorkOrder>>(`/work-orders?status=TERMINADA&page=${pageParam}`, { signal }),
+  initialPageParam: 0,
+  getNextPageParam: ({ page, totalPages }) => (page + 1 < totalPages ? page + 1 : undefined),
+})
 
 /** Recorrido y serie se piden juntos para que el mapa y los gráficos muestren el mismo período. */
 export const machineActivityQuery = (id: string, range: TimeRange) =>
