@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState, type ReactNode } from 'react'
 import {
   AttributionControl,
   MapContainer,
+  Pane,
   Polygon,
   TileLayer,
   Tooltip,
@@ -18,15 +19,17 @@ import { fieldRings } from './geometry'
 const CORDOBA: LatLngTuple = [-32.9, -63.3]
 const MAX_FOCUS_ZOOM = 16
 const FIELD_LABEL_ZOOM = 14
+const FIELD_LABEL_PANE = 'field-labels'
 
 interface Props {
   fields: Field[]
   zoomPosition?: ControlPosition
+  onFieldSelect?: (field: Field) => void
   children: ReactNode
 }
 
 /** Imagen satelital con los lotes de la organización; ocupa todo su contenedor y cada pantalla agrega sus capas. */
-export function BaseMap({ fields, zoomPosition = 'topright', children }: Props) {
+export function BaseMap({ fields, zoomPosition = 'topright', onFieldSelect, children }: Props) {
   return (
     <MapContainer
       center={CORDOBA}
@@ -43,14 +46,21 @@ export function BaseMap({ fields, zoomPosition = 'topright', children }: Props) 
         maxNativeZoom={17}
         maxZoom={19}
       />
-      <FieldLayer fields={fields} />
+      {/* Entre los lotes y los marcadores: el nombre del lote no debe tapar a las máquinas. */}
+      <Pane name={FIELD_LABEL_PANE} style={{ zIndex: 450 }} />
+      <FieldLayer fields={fields} onSelect={onFieldSelect} />
       <ResizeObserverController />
       {children}
     </MapContainer>
   )
 }
 
-function FieldLayer({ fields }: { fields: Field[] }) {
+interface FieldLayerProps {
+  fields: Field[]
+  onSelect?: (field: Field) => void
+}
+
+function FieldLayer({ fields, onSelect }: FieldLayerProps) {
   const map = useMap()
   const [zoom, setZoom] = useState(() => map.getZoom())
   useMapEvents({ zoomend: () => setZoom(map.getZoom()) })
@@ -64,9 +74,10 @@ function FieldLayer({ fields }: { fields: Field[] }) {
         key={field.id}
         positions={fieldRings(field)}
         pathOptions={{ color: '#ffffff', weight: 3, fillColor: '#6f8f3c', fillOpacity: 0.35 }}
+        eventHandlers={onSelect && { click: () => onSelect(field) }}
       >
         {labelled ? (
-          <Tooltip key="label" permanent direction="center" className="field-label">
+          <Tooltip key="label" pane={FIELD_LABEL_PANE} permanent direction="center" className="field-label">
             {field.name}
             {crop}
           </Tooltip>

@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import type { Establishment } from '@/api/types'
 
 interface Props {
@@ -8,25 +9,44 @@ interface Props {
   /** null para toda la flota; undefined si el mapa muestra otra cosa. */
   activeId: string | null | undefined
   onChange: (establishmentId: string | null) => void
+  canEditFields: boolean
 }
 
-export function EstablishmentTabs({ establishments, machineCounts, totalMachines, activeId, onChange }: Props) {
+export function EstablishmentTabs({
+  establishments,
+  machineCounts,
+  totalMachines,
+  activeId,
+  onChange,
+  canEditFields,
+}: Props) {
   return (
-    <div
-      role="group"
-      aria-label="Campo que se ve en el mapa"
-      className="absolute top-4 left-4 flex max-w-[calc(100%-2rem)] gap-2 overflow-x-auto rounded-md [scrollbar-width:none]"
-    >
-      <Tab name="Toda la flota" detail={count(totalMachines)} active={activeId === null} onClick={() => onChange(null)} />
-      {establishments.map(({ id, name, locality }) => (
+    <div className="absolute top-4 left-4 flex max-w-[calc(100%-2rem)] gap-2 overflow-x-auto rounded-md [scrollbar-width:none]">
+      <div role="group" aria-label="Campo que se ve en el mapa" className="flex gap-2">
         <Tab
-          key={id}
-          name={name}
-          detail={[locality?.split(',')[0], count(machineCounts.get(id) ?? 0)].filter(Boolean).join(', ')}
-          active={activeId === id}
-          onClick={() => onChange(id)}
+          name="Toda la flota"
+          detail={count(totalMachines)}
+          active={activeId === null}
+          onClick={() => onChange(null)}
         />
-      ))}
+        {establishments.map(({ id, name, locality }) => (
+          <Tab
+            key={id}
+            name={name}
+            detail={[locality?.split(',')[0], count(machineCounts.get(id) ?? 0)].filter(Boolean).join(', ')}
+            active={activeId === id}
+            onClick={() => onChange(id)}
+          />
+        ))}
+      </div>
+      {canEditFields && (
+        <Link
+          to="/lotes"
+          className="flex min-h-[52px] shrink-0 items-center rounded-md bg-foreground px-3.5 py-2 font-semibold text-white -outline-offset-3 hover:underline"
+        >
+          Editar lotes
+        </Link>
+      )}
     </div>
   )
 }

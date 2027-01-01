@@ -186,7 +186,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 ## Etapas
 
 1. **Base (lista):** Docker, Flyway, JWT, organizaciones, usuarios y CI.
-2. **Flota (lista):** clientes, establecimientos, lotes, máquinas, operadores y dispositivos.
+2. **Flota (lista):** clientes, establecimientos, lotes, máquinas, operadores y dispositivos. Los lotes se dibujan y corrigen desde el mapa, en `/lotes`.
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
 5. **Alertas y mantenimiento (lista):** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
@@ -197,6 +197,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Aislamiento entre organizaciones:** el `organizationId` sale siempre del token firmado. Un recurso de otra organización devuelve 404.
 - **Aislamiento también en la base:** las claves foráneas incluyen `organization_id`, así que PostgreSQL rechaza relaciones entre organizaciones distintas.
 - **Superficie calculada:** las hectáreas de un lote son una columna generada por PostGIS a partir del polígono. No se pueden cargar a mano ni quedar desactualizadas.
+- **Límites dibujados en el mapa:** los puntos se ajustan a los lotes vecinos para compartir el alambrado sin huecos. El editor evita que los lados se crucen, pero la validación que cuenta es la del backend, y la base la repite.
 - **Asignaciones con historial:** cambiar de operador o dispositivo cierra el registro anterior y abre otro. Un índice único parcial garantiza una sola asignación vigente, incluso con solicitudes simultáneas.
 - **Telemetría sin pérdidas ni duplicados:** el backend confirma cada mensaje recién después de guardarlo, y Mosquitto conserva los pendientes si el backend está caído. Los reenvíos se descartan con una clave única.
 - **Datos atrasados:** se atribuyen a la máquina que tenía el dispositivo al momento de medir, y no pisan la última ubicación.

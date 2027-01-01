@@ -1,8 +1,10 @@
 import type { LatLngTuple } from 'leaflet'
-import type { Field, MachineStatus } from '@/api/types'
+import type { Field, FieldBoundary, MachineStatus } from '@/api/types'
 
-export const fieldRings = (field: Field): LatLngTuple[][] =>
-  field.boundary.coordinates.map((ring) => ring.map(([longitude, latitude]) => [latitude, longitude]))
+export const boundaryRings = ({ coordinates }: FieldBoundary): LatLngTuple[][] =>
+  coordinates.map((ring) => ring.map(([longitude, latitude]) => [latitude, longitude]))
+
+export const fieldRings = (field: Field): LatLngTuple[][] => boundaryRings(field.boundary)
 
 /** Lote donde está la máquina según su última ubicación conocida. */
 export function fieldAt(location: MachineStatus['location'], fields: Field[]): Field | undefined {

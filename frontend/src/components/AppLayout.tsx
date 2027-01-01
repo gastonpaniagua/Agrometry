@@ -17,7 +17,7 @@ export function AppLayout() {
           Agrometry
         </Link>
         <nav aria-label="Principal" className="flex flex-wrap gap-x-1">
-          <NavItem to="/" active={pathname === '/' || pathname.startsWith('/maquinas')}>
+          <NavItem to="/" active={pathname === '/' || pathname.startsWith('/maquinas') || pathname === '/lotes'}>
             Flota
           </NavItem>
           <NavItem

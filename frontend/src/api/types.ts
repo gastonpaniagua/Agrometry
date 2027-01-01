@@ -34,15 +34,21 @@ export interface Establishment {
   locality: string | null
 }
 
+/** GeoJSON: posiciones [longitud, latitud]. */
+export interface FieldBoundary {
+  type: 'Polygon'
+  coordinates: [number, number][][]
+}
+
 export interface Field {
   id: string
   establishmentId: string
   establishmentName: string
   name: string
   currentCrop: string | null
+  notes: string | null
   areaHectares: number
-  /** GeoJSON: posiciones [longitud, latitud]. */
-  boundary: { type: 'Polygon'; coordinates: [number, number][][] }
+  boundary: FieldBoundary
 }
 
 export interface TelemetryEvent {

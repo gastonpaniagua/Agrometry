@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { activeAlertsQuery, establishmentsQuery, fieldsQuery, fleetOverviewQuery } from '@/api/queries'
+import { activeAlertsQuery, currentUserQuery, establishmentsQuery, fieldsQuery, fleetOverviewQuery } from '@/api/queries'
 import type { Alert, Field, FleetOverview, MachineStatus } from '@/api/types'
+import { canManageFleet } from '@/auth/permissions'
 import { Page } from '@/components/Page'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Warning } from '@/components/Warning'
@@ -74,6 +75,7 @@ interface LiveFleetProps {
 
 function LiveFleet({ overview, fields, alerts, updatedAt }: LiveFleetProps) {
   const establishments = useQuery(establishmentsQuery)
+  const { data: user } = useQuery(currentUserQuery)
   const [filters, setFilters] = useState(NO_FILTERS)
   // Se elige una sola vez: una alerta nueva no debe cambiar la máquina que está mirando el usuario.
   const [selectedId, setSelectedId] = useState(() => mostUrgent(overview.machines, alerts)?.machineId ?? null)
@@ -128,6 +130,7 @@ function LiveFleet({ overview, fields, alerts, updatedAt }: LiveFleetProps) {
           totalMachines={overview.totalMachines}
           activeId={activeEstablishment(focus, overview.machines, fields)}
           onChange={showEstablishment}
+          canEditFields={canManageFleet(user)}
         />
         {selected && (
           <MachinePanel
