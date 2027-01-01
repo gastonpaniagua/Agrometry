@@ -21,6 +21,10 @@ public class CurrentUser {
         return UUID.fromString(token().getToken().getClaimAsString(JwtClaims.ORGANIZATION_ID));
     }
 
+    public boolean hasRole(String role) {
+        return role.equals(token().getToken().getClaimAsString(JwtClaims.ROLE));
+    }
+
     private static JwtAuthenticationToken token() {
         if (SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken token) {
             return token;

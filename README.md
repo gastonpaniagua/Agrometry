@@ -171,6 +171,10 @@ Un plan se repite cada cierta cantidad de horas, de días o de ambas, y vence lo
 
 La alerta se resuelve al registrar el servicio, no a mano. Un servicio sin plan se guarda como correctivo.
 
+### Órdenes de trabajo
+
+Una orden pasa por `PENDIENTE`, `EN_CURSO`, `PAUSADA` y `TERMINADA`, o se cancela. Mientras está en curso, cada minuto se estiman las hectáreas con el recorrido y el ancho de labor de la máquina. Sin ese ancho no se informan. El operador solo maneja las órdenes de la ficha vinculada a su usuario.
+
 ### Simulador
 
 Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el ancho de labor. Los traslados van por los bordes de los lotes, no en línea recta. Los lotes se leen al arrancar: si los cambiás, reinicialo. Cada máquina cambia de escenario cada 5 minutos. Para usar uno solo:
@@ -194,7 +198,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
 5. **Alertas y mantenimiento (lista):** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
-6. **Operaciones y analítica:** órdenes de trabajo, hectáreas, consumo y ralentí.
+6. **Operaciones y analítica (en curso):** lista la API de órdenes de trabajo con hectáreas estimadas. Faltan su pantalla y los reportes de consumo y ralentí. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
 
 ## Decisiones técnicas
 
@@ -217,6 +221,8 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Estado de mantenimiento calculado:** no se guarda, porque cambia solo con el paso de los días. Se obtiene al consultar, a partir del último servicio y las horas actuales.
 - **Una alerta por plan:** en mantenimiento la unicidad es por plan y no por máquina, para que un servicio vencido no oculte a otro.
 - **Fechas de servicio en hora argentina:** son días y no instantes. En UTC, un servicio cargado a las 22 quedaría con la fecha del día siguiente.
+- **Hectáreas por superficie cubierta:** PostGIS ensancha el recorrido al ancho de labor y lo recorta con el lote. Multiplicar distancia por ancho contaría dos veces las superposiciones.
+- **Avance recalculado desde cero:** así los datos atrasados suman sin un tratamiento especial, incluso hasta 7 días después de terminar la orden.
 - **Consultas reducidas en la base:** un día de una máquina son unos 17.000 eventos. PostgreSQL los reduce a 2000 puntos para el recorrido y a 300 intervalos para los gráficos, usando el índice por máquina y fecha.
 - **Cortes a la vista:** el recorrido y los gráficos se interrumpen si faltan más de 5 minutos de datos, en lugar de unir los extremos.
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.

@@ -36,6 +36,10 @@ agrometry:
   maintenance:
     check-interval: 5m
     zone: America/Argentina/Buenos_Aires
+  operations:
+    progress-interval: 1m
+    max-track-gap: 1m
+    late-data-window: 7d
 
 management:
   endpoints:
