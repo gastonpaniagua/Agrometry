@@ -5,6 +5,7 @@ from collections import deque
 from enum import Enum
 
 from agrosim import geo
+from agrosim.routes import BorderPaths
 
 AMBIENT_TEMPERATURE_C = 25
 DEFAULT_WORKING_WIDTH_M = 10
@@ -35,6 +36,7 @@ class Vehicle:
         self._power_hp = machine["powerHp"] or 150
         self._width = machine["workingWidthM"] or DEFAULT_WORKING_WIDTH_M
         self._fields = deque(fields)
+        self._paths = BorderPaths([_ring(field) for field in fields])
         self._has_implement_sensor = has_implement_sensor
 
         # Retoma lo último informado para que horas y combustible no salten al reiniciar el simulador.
@@ -47,6 +49,7 @@ class Vehicle:
         self._pauses: deque[tuple[Activity, float]] = deque()
         self._route: deque[tuple[geo.Point, Activity]] = deque()
         self._heading = 0.0
+        self._position: geo.Point | None = None
         self._plan_work()
         self._position = self._route.popleft()[0]
         self.activity = Activity.STOPPED
@@ -55,12 +58,10 @@ class Vehicle:
 
     def drive_to_next_field(self) -> None:
         self._fields.rotate(-1)
+        self._route.clear()
         if len(self._fields) == 1:
-            # Con un solo lote sale por el camino y vuelve.
-            longitude, latitude = self._position
-            self._route = deque([((longitude + 0.015, latitude), Activity.TRANSPORT)])
-        else:
-            self._route.clear()
+            # Con un solo lote lo bordea hasta la otra punta y vuelve.
+            self._travel_to(self._paths.farthest_corner(self._position))
         self._plan_work()
 
     def refuel(self) -> None:
@@ -77,16 +78,24 @@ class Vehicle:
         return self._reading()
 
     def _plan_work(self) -> None:
-        rows = geo.swaths([tuple(p) for p in self._fields[0]["boundary"]["coordinates"][0]], self._width)
-        if not rows:
+        blocks = geo.swaths(_ring(self._fields[0]), self._width)
+        if not blocks:
             raise SystemExit(f"El lote {self._fields[0]['name']} es muy chico para el ancho de {self.code}")
+        rows = [(index == 0, row) for block in blocks for index, row in enumerate(block)]
         # Empieza en una pasada cualquiera para no arrancar siempre desde la misma esquina.
         first = random.randrange(len(rows))
-        for index, (start, end) in enumerate(rows[first:] + rows[:first]):
-            # El giro en la cabecera cuenta como trabajo; al lote y a la primera pasada se llega en transporte.
-            jump = index == 0 or index == len(rows) - first
-            self._route.append((start, Activity.TRANSPORT if jump else Activity.WORK))
+        for index, (opens_block, (start, end)) in enumerate(rows[first:] + rows[:first]):
+            # El giro en la cabecera cuenta como trabajo; al lote y a cada bloque de pasadas se llega en transporte.
+            if index == 0 or opens_block:
+                self._travel_to(start)
+            else:
+                self._route.append((start, Activity.WORK))
             self._route.append((end, Activity.WORK))
+
+    def _travel_to(self, target: geo.Point) -> None:
+        origin = self._route[-1][0] if self._route else self._position
+        points = [target] if origin is None else self._paths.route(origin, target)
+        self._route.extend((point, Activity.TRANSPORT) for point in points)
 
     def _pause(self, seconds: float) -> None:
         self.activity, remaining = self._pauses.popleft()
@@ -162,6 +171,10 @@ class Vehicle:
         if self._has_implement_sensor:
             reading["implementActive"] = self.activity is Activity.WORK
         return reading
+
+
+def _ring(field: dict) -> list[geo.Point]:
+    return [tuple(point) for point in field["boundary"]["coordinates"][0]]
 
 
 def _noise(value: float, ratio: float) -> float:

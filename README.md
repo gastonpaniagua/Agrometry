@@ -173,13 +173,17 @@ La alerta se resuelve al registrar el servicio, no a mano. Un servicio sin plan 
 
 ### Simulador
 
-Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el ancho de labor. Cada máquina cambia de escenario cada 5 minutos. Para usar uno solo:
+Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el ancho de labor. Los traslados van por los bordes de los lotes, no en línea recta. Los lotes se leen al arrancar: si los cambiás, reinicialo. Cada máquina cambia de escenario cada 5 minutos. Para usar uno solo:
 
 ```powershell
 .venv\Scripts\python main.py --escenario corte
 ```
 
-Los escenarios son `trabajo`, `transporte`, `corte`, `duplicados`, `desorden`, `temperatura` y `combustible`. Con `--help` se ven las demás opciones.
+Los escenarios son `trabajo`, `transporte`, `corte`, `duplicados`, `desorden`, `temperatura` y `combustible`. Con `--help` se ven las demás opciones. Los tests se corren desde la misma carpeta:
+
+```powershell
+.venv\Scripts\python -m unittest
+```
 
 El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 
@@ -203,6 +207,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Datos atrasados:** se atribuyen a la máquina que tenía el dispositivo al momento de medir, y no pisan la última ubicación.
 - **Estado guardado en cada evento:** se calcula al recibirlo con sus propias mediciones, así que los datos atrasados también quedan bien clasificados para los reportes.
 - **PostGIS solo cuando hace falta:** la consulta de si la máquina está en un lote se hace únicamente si no hay sensor de implemento y la velocidad es de labor.
+- **Traslados simulados con Dijkstra:** el grafo son los bordes de los lotes y los pasos entre ellos, así que se adapta a lo que se dibuje en el editor. Con un GPS real no hace falta: se muestran las posiciones recibidas.
 - **Permisos en el broker:** no hay acceso anónimo. El backend solo puede leer y el simulador solo puede publicar.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.
