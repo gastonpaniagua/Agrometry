@@ -10,7 +10,7 @@ Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, T
 
 ## Cómo ejecutarlo
 
-Requisitos: Java 21, Node.js 24 y Docker. Los comandos son para PowerShell.
+Los comandos son para PowerShell. Los dos primeros pasos valen tanto para ver la demo como para desarrollar.
 
 1. Crear el archivo de configuración local:
 
@@ -23,6 +23,28 @@ Requisitos: Java 21, Node.js 24 y Docker. Los comandos son para PowerShell.
    ```powershell
    $b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); (Get-Content .env) -replace '^JWT_SECRET=.*', "JWT_SECRET=$([Convert]::ToBase64String($b))" | Set-Content .env -Encoding ascii
    ```
+
+### Demo completa
+
+Solo requiere Docker. Construye y levanta la base, el broker, el backend, el frontend y el simulador:
+
+```powershell
+docker compose --profile demo up -d --build --wait
+```
+
+El dashboard queda en <http://localhost:3000>, con las máquinas en movimiento, y la documentación de la API en <http://localhost:3000/swagger-ui.html>. Se ingresa con `demo@agrometry.local` y la clave definida en `DEMO_ADMIN_PASSWORD`. Los reportes pueden tardar un minuto en mostrar datos la primera vez. El puerto se cambia con `WEB_PORT`.
+
+Para detenerla sin perder los datos:
+
+```powershell
+docker compose --profile demo down
+```
+
+Usa la misma base y el mismo broker que el modo de desarrollo. No conviene tener los dos backends corriendo a la vez, porque se quitan la conexión con el broker entre sí.
+
+### Desarrollo
+
+Requiere Java 21, Node.js 24 y Docker.
 
 3. Levantar la base de datos (puerto 5433) y el broker MQTT (puerto 1883):
 
@@ -225,6 +247,8 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Estado guardado en cada evento:** se calcula al recibirlo con sus propias mediciones, así que los datos atrasados también quedan bien clasificados para los reportes.
 - **PostGIS solo cuando hace falta:** la consulta de si la máquina está en un lote se hace únicamente si no hay sensor de implemento y la velocidad es de labor.
 - **Traslados simulados con Dijkstra:** el grafo son los bordes de los lotes y los pasos entre ellos, así que se adapta a lo que se dibuje en el editor. Con un GPS real no hace falta: se muestran las posiciones recibidas.
+- **Un solo origen en Docker:** nginx sirve el frontend y redirige `/api` al backend, que no publica ningún puerto ni necesita CORS.
+- **Arranque en orden:** el backend figura como disponible recién cuando terminó de cargar la demo. El frontend y el simulador esperan a eso, no a que se abra el puerto.
 - **Permisos en el broker:** no hay acceso anónimo. El backend solo puede leer y el simulador solo puede publicar.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.

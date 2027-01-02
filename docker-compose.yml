@@ -36,6 +36,66 @@ services:
       timeout: 5s
       retries: 12
 
+  # El resto solo se levanta con --profile demo; para desarrollar alcanza con la base y el broker.
+  backend:
+    build: ./backend
+    profiles: [demo]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: demo
+      DB_HOST: db
+      DB_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-agrometry}
+      POSTGRES_USER: ${POSTGRES_USER:-agrometry}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_BACKEND_PASSWORD: ${MQTT_BACKEND_PASSWORD}
+      # Sin ":?", que también impediría levantar solo la base. Si falta, el backend no arranca.
+      JWT_SECRET: ${JWT_SECRET:-}
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+    # Da error hasta que termina la carga de los datos de demo.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 2m
+
+  frontend:
+    build: ./frontend
+    profiles: [demo]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3000}:80"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+
+  simulator:
+    build: ./simulator
+    profiles: [demo]
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      SIMULATOR_API_URL: http://backend:8080
+      DEMO_ADMIN_PASSWORD: ${DEMO_ADMIN_PASSWORD:-}
+      MQTT_HOST: mosquitto
+      MQTT_PORT: 1883
+      MQTT_SIMULATOR_PASSWORD: ${MQTT_SIMULATOR_PASSWORD}
+
 volumes:
   db_data:
   mosquitto_data:

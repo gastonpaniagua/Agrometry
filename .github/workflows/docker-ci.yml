@@ -1,0 +1,32 @@
+name: Docker CI
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "frontend/**", "simulator/**", "infra/**", "docker-compose.yml", ".env.example", ".github/workflows/docker-ci.yml"]
+  pull_request:
+    paths: ["backend/**", "frontend/**", "simulator/**", "infra/**", "docker-compose.yml", ".env.example", ".github/workflows/docker-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Crear .env
+        run: sed "s|^JWT_SECRET=.*|JWT_SECRET=$(openssl rand -base64 48)|" .env.example > .env
+      - run: docker compose --profile demo build
+      - run: docker compose --profile demo up -d --wait --wait-timeout 180
+      - name: Ingresar a través del frontend
+        run: |
+          . ./.env
+          curl --fail --silent --show-error --output /dev/null \
+            --json "{\"email\": \"demo@agrometry.local\", \"password\": \"$DEMO_ADMIN_PASSWORD\"}" \
+            "http://localhost:$WEB_PORT/api/auth/login"
+      - name: Comprobar que el simulador publica
+        run: timeout 60 sh -c 'until docker compose logs simulator | grep -q "Simulando 3 máquinas"; do sleep 2; done'
+      - if: failure()
+        run: docker compose --profile demo logs
