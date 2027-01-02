@@ -27,6 +27,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final CurrentUser currentUser;
+    private final LoginAttemptLimiter loginAttemptLimiter;
     private final String unknownUserHash;
 
     public AuthService(
@@ -34,12 +35,14 @@ public class AuthService {
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
             TokenService tokenService,
-            CurrentUser currentUser) {
+            CurrentUser currentUser,
+            LoginAttemptLimiter loginAttemptLimiter) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.currentUser = currentUser;
+        this.loginAttemptLimiter = loginAttemptLimiter;
         this.unknownUserHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -61,15 +64,18 @@ public class AuthService {
     }
 
     public TokenResponse login(LoginRequest request) {
-        Optional<User> user = userRepository.findByEmail(EmailNormalizer.normalize(request.email()));
+        String email = EmailNormalizer.normalize(request.email());
+        Optional<User> user = userRepository.findByEmail(email);
+        loginAttemptLimiter.registerAttempt(email);
 
         // Se compara siempre contra un hash para que el tiempo de respuesta no revele si el email existe.
         String hash = user.map(User::getPasswordHash).orElse(unknownUserHash);
         boolean passwordMatches = passwordEncoder.matches(request.password(), hash);
 
-        return user.filter(found -> passwordMatches && found.isActive())
-                .map(tokenService::issue)
+        User authenticated = user.filter(found -> passwordMatches && found.isActive())
                 .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
+        loginAttemptLimiter.reset(email);
+        return tokenService.issue(authenticated);
     }
 
     @Transactional(readOnly = true)

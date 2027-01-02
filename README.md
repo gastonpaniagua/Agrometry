@@ -220,8 +220,8 @@ npm run build
 
 | Método | Endpoint | Acceso |
 |---|---|---|
-| POST | `/api/auth/register` | Público. Crea la organización y su administrador |
-| POST | `/api/auth/login` | Público |
+| POST | `/api/auth/register` | Público, con límite de pedidos. Crea la organización y su administrador |
+| POST | `/api/auth/login` | Público, con límite de pedidos y de fallos por email |
 | GET | `/api/auth/me` | Autenticado |
 | GET, POST | `/api/users` | Administrador |
 | GET, PUT | `/api/users/{id}` | Administrador |
@@ -372,6 +372,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Arranque en orden:** el backend figura como disponible recién cuando terminó de cargar la demo. El frontend y el simulador esperan a eso, no a que se abra el puerto.
 - **Permisos en el broker:** no hay acceso anónimo. El backend solo puede leer y el simulador solo puede publicar.
 - **Login sin pistas:** un email inexistente y una contraseña incorrecta devuelven el mismo error.
+- **Ingresos limitados en dos capas:** nginx acepta 10 pedidos por minuto por IP entre login y registro, con una ráfaga de 10. El backend bloquea un email durante 15 minutos tras 10 fallos, aunque los intentos vengan de muchas IP. También bloquea los emails inexistentes, para no revelar cuáles están registrados.
 - **Errores uniformes:** toda la API responde con `ProblemDetail`, incluidos los errores de seguridad.
 - **Alertas sin repetir:** un índice único parcial permite una sola alerta activa por máquina y tipo; si la condición sigue, se actualiza la existente.
 - **Alertas sin datos viejos:** solo se evalúa la medición más nueva y de hasta 5 minutos. La duración vuelve a contar si faltan más de 2 minutos de datos.
@@ -389,7 +390,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.
 - **Usuario verificado en cada petición:** el rol y la baja se leen de la base y no del token, así que valen desde la petición siguiente. Cuesta una consulta por clave primaria, sin caché para que el corte sea inmediato.
 - **Token en `sessionStorage`:** se conserva al recargar y se borra al cerrar la pestaña. Queda expuesto ante un XSS; una cookie `HttpOnly` lo evitaría, pero requiere protección CSRF.
-- **Limitaciones conocidas:** no hay un límite de intentos de ingreso, que haría falta antes de publicar la aplicación en internet. Además, cerrar sesión borra el token del navegador pero no lo revoca: una copia sirve hasta que expira, una hora después de emitido.
+- **Limitaciones conocidas:** el contador de ingresos fallidos está en la memoria del backend: se pierde al reiniciar y, con varias instancias, habría que llevarlo a Redis. Quien conozca un email puede bloquear sus ingresos con intentos fallidos, aunque no corta las sesiones abiertas. Detrás de otro proxy, nginx necesita `real_ip` para distinguir las IP. Además, cerrar sesión borra el token del navegador pero no lo revoca: una copia sirve hasta que expira, una hora después de emitido.
 
 ## Licencia
 

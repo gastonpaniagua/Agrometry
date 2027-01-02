@@ -19,7 +19,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 @SpringBootTest(properties = "agrometry.jwt.secret=clave-solo-para-tests-de-al-menos-32-caracteres")
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, ManualTicker.class})
 public abstract class IntegrationTest {
 
     protected static final String PASSWORD = "Cosecha-2026";

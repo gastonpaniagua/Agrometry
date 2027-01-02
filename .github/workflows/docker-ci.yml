@@ -28,5 +28,21 @@ jobs:
             "http://localhost:$WEB_PORT/api/auth/login"
       - name: Comprobar que el simulador publica
         run: timeout 60 sh -c 'until docker compose logs simulator | grep -q "Simulando 3 máquinas"; do sleep 2; done'
+      # Sin credenciales el backend responde 400, así que un 429 solo puede venir de nginx.
+      - name: Comprobar el límite de peticiones
+        run: |
+          . ./.env
+          auth="http://localhost:$WEB_PORT/api/auth"
+          for _ in $(seq 20); do
+            curl --silent --show-error --output /dev/null --json '{}' "$auth/login"
+          done
+          # Dos veces, porque nginx repone un lugar cada 6 segundos y el primero podría pasar.
+          for _ in 1 2; do
+            curl --silent --show-error --dump-header headers.txt --output body.json --json '{}' "$auth/register"
+          done
+          cat headers.txt body.json
+          grep -q "^HTTP/1.1 429" headers.txt
+          grep -qi "^Content-Type: application/problem+json" headers.txt
+          jq --exit-status '.status == 429 and (.detail | length > 0)' body.json
       - if: failure()
         run: docker compose --profile demo logs
