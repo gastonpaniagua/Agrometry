@@ -16,6 +16,7 @@ import type {
   Page,
   TelemetrySeries,
   TrackPoint,
+  UsageReport,
   WorkOrder,
 } from './types'
 
@@ -23,6 +24,7 @@ const REFRESH_INTERVAL_MS = 5_000
 const RANGE_REFRESH_INTERVAL_MS = 15_000
 const MAINTENANCE_REFRESH_INTERVAL_MS = 60_000
 const ORDERS_REFRESH_INTERVAL_MS = 30_000
+const REPORT_REFRESH_INTERVAL_MS = 60_000
 const REFERENCE_DATA_STALE_MS = 5 * 60_000
 
 export const currentUserQuery = queryOptions({
@@ -132,6 +134,15 @@ export const finishedWorkOrdersQuery = infiniteQueryOptions({
   initialPageParam: 0,
   getNextPageParam: ({ page, totalPages }) => (page + 1 < totalPages ? page + 1 : undefined),
 })
+
+/** Días locales, ambos incluidos. El backend actualiza el resumen cada minuto. */
+export const usageReportQuery = (from: string, to: string) =>
+  queryOptions({
+    queryKey: ['analytics', 'usage', from, to],
+    queryFn: ({ signal }) =>
+      apiFetch<UsageReport>(`/analytics/usage?${new URLSearchParams({ from, to })}`, { signal }),
+    refetchInterval: REPORT_REFRESH_INTERVAL_MS,
+  })
 
 /** Recorrido y serie se piden juntos para que el mapa y los gráficos muestren el mismo período. */
 export const machineActivityQuery = (id: string, range: TimeRange) =>

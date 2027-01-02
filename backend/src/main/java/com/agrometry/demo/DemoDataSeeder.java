@@ -53,6 +53,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final MaintenanceQueryRepository maintenanceQueryRepository;
     private final BusinessTimeProperties timeProperties;
     private final DemoWorkOrderSeeder workOrderSeeder;
+    private final DemoEngineDataSeeder engineDataSeeder;
     private final String adminPassword;
 
     public DemoDataSeeder(
@@ -63,6 +64,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             MaintenanceQueryRepository maintenanceQueryRepository,
             BusinessTimeProperties timeProperties,
             DemoWorkOrderSeeder workOrderSeeder,
+            DemoEngineDataSeeder engineDataSeeder,
             @Value("${agrometry.demo.admin-password}") String adminPassword) {
         this.organizationRepository = organizationRepository;
         this.userRepository = userRepository;
@@ -71,6 +73,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.maintenanceQueryRepository = maintenanceQueryRepository;
         this.timeProperties = timeProperties;
         this.workOrderSeeder = workOrderSeeder;
+        this.engineDataSeeder = engineDataSeeder;
         this.adminPassword = adminPassword;
     }
 
@@ -85,6 +88,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         User admin = userRepository.findByEmail(ADMIN_EMAIL).orElseThrow();
         seedMaintenance(admin);
         workOrderSeeder.seed(admin.getOrganization().getId());
+        engineDataSeeder.complete(admin.getOrganization().getId());
     }
 
     private void seedOrganization() {

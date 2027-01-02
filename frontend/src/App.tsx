@@ -12,6 +12,7 @@ const AlertsPage = lazy(() => import('@/features/alerts/AlertsPage'))
 const AlertRulesPage = lazy(() => import('@/features/alerts/AlertRulesPage'))
 const MaintenancePage = lazy(() => import('@/features/maintenance/MaintenancePage'))
 const OrdersPage = lazy(() => import('@/features/orders/OrdersPage'))
+const ReportsPage = lazy(() => import('@/features/reports/ReportsPage'))
 const FieldsPage = lazy(() => import('@/features/fields/FieldsPage'))
 const MachinePage = lazy(() => import('@/features/machine/MachinePage'))
 
@@ -43,6 +44,7 @@ export default function App() {
               <Route path="alertas/reglas" element={<AlertRulesPage />} />
               <Route path="mantenimiento" element={<MaintenancePage />} />
               <Route path="ordenes" element={<OrdersPage />} />
+              <Route path="reportes" element={<ReportsPage />} />
             </Route>
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

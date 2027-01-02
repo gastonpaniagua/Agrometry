@@ -41,6 +41,9 @@ export function AppLayout() {
           <NavItem to="/ordenes" active={pathname.startsWith('/ordenes')}>
             Órdenes
           </NavItem>
+          <NavItem to="/reportes" active={pathname.startsWith('/reportes')}>
+            Reportes
+          </NavItem>
         </nav>
         <div className="ml-auto flex flex-wrap items-center gap-x-4 text-[15px] text-[#cfd9d0]">
           {user && (

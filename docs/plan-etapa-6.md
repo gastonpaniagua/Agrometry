@@ -24,11 +24,12 @@ La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Las 
 - Migración V10: resumen diario por máquina y orden, que una tarea `@Scheduled` actualiza cada minuto.
 - La zona horaria pasa de `maintenance` a `common`, en `agrometry.time.zone`.
 
-## Parte D: pantalla de reportes y demo (pendiente)
+## Parte D: pantalla de reportes y demo (hecha)
 
 - Página `/reportes`: resumen, barras por máquina y tabla de consumo. En celular, la tabla pasa a fichas.
-- Consumo y RPM en el recorrido histórico de la demo, y ralentí antes y después de cada jornada.
-- Completar una demo existente no genera eventos nuevos: hay que poner `usage_refresh.last_event_id` en 0 para que el resumen los tome.
+- Últimos 7 días, últimos 30 o fechas a elección, hasta 31 días. El período queda en la URL.
+- Consumo y RPM en el recorrido histórico de la demo, con la fórmula del simulador. Ralentí 20 minutos antes y 25 después de cada jornada, fuera de las sesiones.
+- Una demo ya creada se completa una sola vez, sin tocar los datos del simulador. Pone `usage_refresh.last_event_id` en 0, porque el resumen solo mira eventos nuevos.
 
 ## Decisiones
 
@@ -46,6 +47,8 @@ La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Las 
 - **L/ha solo con órdenes:** lo trabajado sin una orden suma horas y litros, pero no tiene superficie conocida. Las órdenes canceladas tampoco cuentan para hectáreas ni L/ha.
 - **Resumen diario en lugar de un índice:** para 30 días de tres máquinas, la consulta directa tardaba 8 s y con un índice de 154 MB, 5 s. Con el resumen tarda menos de 10 ms.
 - **Resumen por id de evento:** los ids siguen el orden de llegada, así que un dato atrasado también marca su día para recalcular.
+- **Motivos en lugar de ceros:** sin ancho de labor o sin medición de consumo, la pantalla dice qué falta. Un cero se leería como un dato real.
+- **Barras en HTML:** son tres tramos por máquina; no justifican cargar Recharts en esta pantalla.
 - **Permisos:** consultan todos. Administrador y gerente gestionan todo. El operador inicia, pausa y termina solo las órdenes de la ficha vinculada a su usuario.
 
 ## Tests
@@ -77,6 +80,14 @@ En el frontend:
 5. Un operador solo maneja sus órdenes, y no crea ni cancela.
 6. En celular, las pendientes se ven como fichas.
 7. La parte pintada del lote corresponde al porcentaje, aunque el lote sea irregular.
+
+En la pantalla de reportes:
+
+1. Muestra el resumen, las barras y la tabla con los datos recibidos.
+2. Cambiar el período actualiza la consulta y la URL.
+3. Sin ancho de labor o sin sensor de consumo muestra el motivo, nunca un cero.
+4. En celular, la tabla se ve como fichas.
+5. Un período sin datos y un error muestran mensajes distintos.
 
 ## Fuera de estas partes
 

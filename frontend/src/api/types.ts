@@ -119,6 +119,39 @@ export interface WorkOrder {
   progressUpdatedAt: string | null
 }
 
+export type FuelCoverage = 'COMPLETA' | 'PARCIAL' | 'SIN_DATOS'
+
+export interface EngineUsage {
+  /** Suma de trabajo, transporte y ralentí. */
+  engineHours: number
+  workingHours: number
+  transportHours: number
+  idleHours: number
+  /** null si no hubo mediciones; con cobertura parcial, solo lo medido. */
+  fuelLiters: number | null
+  fuelCoverage: FuelCoverage
+}
+
+export interface MachineUsage {
+  machineId: string
+  machineCode: string
+  machineType: MachineType
+  usage: EngineUsage
+  /** Las de sus órdenes; null si no hay ninguna con hectáreas. */
+  estimatedHectares: number | null
+  missingWorkingWidth: boolean
+  /** Solo con lo consumido en esas órdenes. */
+  estimatedLitersPerHectare: number | null
+}
+
+export interface UsageReport {
+  /** Fechas sin hora, ambas incluidas. */
+  from: string
+  to: string
+  totals: EngineUsage
+  machines: MachineUsage[]
+}
+
 export type AlertType =
   | 'TEMPERATURA_MOTOR'
   | 'COMBUSTIBLE_BAJO'

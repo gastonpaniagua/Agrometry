@@ -13,6 +13,8 @@ const dayTimeFormat = new Intl.DateTimeFormat(LOCALE, {
 // Las fechas sin hora se interpretan en UTC: mostrarlas en hora local las correría un día.
 const dateFormat = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeZone: 'UTC' })
 const dayFormat = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' })
+const weekdayFormat = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', timeZone: 'UTC' })
+const monthFormat = new Intl.DateTimeFormat(LOCALE, { month: 'long', timeZone: 'UTC' })
 const hectaresFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 })
 const relativeFormat = new Intl.RelativeTimeFormat(LOCALE, { numeric: 'always' })
 const numberFormat = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 1 })
@@ -22,6 +24,21 @@ export const formatDateTime = (value: string | number) => dateTimeFormat.format(
 
 /** Para fechas sin hora, como "2026-12-30". */
 export const formatDate = (value: string) => dateFormat.format(new Date(value))
+
+/** "Del martes 8 al lunes 14 de diciembre de 2026", a partir de fechas sin hora. */
+export function formatPeriod(from: string, to: string): string {
+  const first = new Date(from)
+  const last = new Date(to)
+  const day = (date: Date) => `${weekdayFormat.format(date)} ${date.getUTCDate()}`
+  const month = (date: Date) => ` de ${monthFormat.format(date)}`
+  const year = (date: Date) => ` de ${date.getUTCFullYear()}`
+  const end = day(last) + month(last) + year(last)
+  if (from === to) return `El ${end}`
+
+  const sameYear = first.getUTCFullYear() === last.getUTCFullYear()
+  const sameMonth = sameYear && first.getUTCMonth() === last.getUTCMonth()
+  return `Del ${day(first)}${sameMonth ? '' : month(first)}${sameYear ? '' : year(first)} al ${end}`
+}
 
 /** "14/12", en hora local. */
 export const formatDay = (value: string) => dayFormat.format(new Date(value))

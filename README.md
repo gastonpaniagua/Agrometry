@@ -2,7 +2,7 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
-**Estado:** etapa 5 de 6 terminada. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. También las alertas y el mantenimiento preventivo. Sigue operaciones y analítica.
+**Estado:** las 6 etapas están terminadas. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. También las alertas, el mantenimiento preventivo, las órdenes de trabajo y los reportes de uso.
 
 ## Stack
 
@@ -42,7 +42,7 @@ Requisitos: Java 21, Node.js 24 y Docker. Los comandos son para PowerShell.
    .\mvnw spring-boot:run "-Dspring-boot.run.profiles=demo"
    ```
 
-   Carga dos establecimientos en Córdoba con sus lotes y tres máquinas con operador, dispositivo y un plan de mantenimiento cada una: uno vencido, uno próximo y uno al día. También carga órdenes de trabajo en curso, pendientes y terminadas, con sus recorridos anteriores. Se ingresa con `demo@agrometry.local` y la clave definida en `DEMO_ADMIN_PASSWORD`. Si los datos ya existen, no los duplica.
+   Carga dos establecimientos en Córdoba con sus lotes y tres máquinas con operador, dispositivo y un plan de mantenimiento cada una: uno vencido, uno próximo y uno al día. También carga órdenes de trabajo en curso, pendientes y terminadas, con sus recorridos anteriores, y el consumo y el ralentí de esos días para los reportes. Se ingresa con `demo@agrometry.local` y la clave definida en `DEMO_ADMIN_PASSWORD`. Si los datos ya existen, no los duplica.
 
 5. Con el backend en perfil `demo`, iniciar el simulador desde la carpeta `simulator` (requiere Python 3.10 o posterior):
 
@@ -178,7 +178,7 @@ Una orden pasa por `PENDIENTE`, `EN_CURSO`, `PAUSADA` y `TERMINADA`, o se cancel
 
 ### Uso de la flota
 
-El reporte suma, por máquina y por día local, las horas trabajando, en transporte y en ralentí, y los litros según el consumo informado. Una tarea actualiza el resumen cada minuto. Si pasan más de 60 segundos entre dos mediciones, ese tramo no se cuenta.
+El reporte se ve en `/reportes`, por los últimos 7 o 30 días o por fechas a elección. Suma, por máquina y por día local, las horas trabajando, en transporte y en ralentí, y los litros según el consumo informado. Una tarea actualiza el resumen cada minuto. Si pasan más de 60 segundos entre dos mediciones, ese tramo no se cuenta.
 
 | `fuelCoverage` | Tiempo con motor encendido que tiene medición de consumo |
 |---|---|
@@ -211,7 +211,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
 5. **Alertas y mantenimiento (lista):** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
-6. **Operaciones y analítica (en curso):** listas las órdenes de trabajo con hectáreas estimadas. También está la API de consumo y ralentí; falta su pantalla. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
+6. **Operaciones y analítica (lista):** órdenes de trabajo con hectáreas estimadas, y reportes de horas, consumo y ralentí. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
 
 ## Decisiones técnicas
 
