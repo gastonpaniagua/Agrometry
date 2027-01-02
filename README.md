@@ -387,8 +387,9 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Consultas reducidas en la base:** un día de una máquina son unos 17.000 eventos. PostgreSQL los reduce a 2000 puntos para el recorrido y a 300 intervalos para los gráficos, usando el índice por máquina y fecha.
 - **Cortes a la vista:** el recorrido y los gráficos se interrumpen si faltan más de 5 minutos de datos, en lugar de unir los extremos.
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.
+- **Usuario verificado en cada petición:** el rol y la baja se leen de la base y no del token, así que valen desde la petición siguiente. Cuesta una consulta por clave primaria, sin caché para que el corte sea inmediato.
 - **Token en `sessionStorage`:** se conserva al recargar y se borra al cerrar la pestaña. Queda expuesto ante un XSS; una cookie `HttpOnly` lo evitaría, pero requiere protección CSRF.
-- **Limitaciones conocidas:** no hay un límite de intentos de ingreso, que haría falta antes de publicar la aplicación en internet. Además, los tokens duran una hora y no se revocan. Desactivar a un usuario impide nuevos ingresos, pero su token vigente sirve hasta que expira.
+- **Limitaciones conocidas:** no hay un límite de intentos de ingreso, que haría falta antes de publicar la aplicación en internet. Además, cerrar sesión borra el token del navegador pero no lo revoca: una copia sirve hasta que expira, una hora después de emitido.
 
 ## Licencia
 

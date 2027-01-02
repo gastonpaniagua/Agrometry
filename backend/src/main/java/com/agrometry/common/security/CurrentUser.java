@@ -2,6 +2,7 @@ package com.agrometry.common.security;
 
 import java.util.UUID;
 import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
@@ -22,7 +23,7 @@ public class CurrentUser {
     }
 
     public boolean hasRole(String role) {
-        return role.equals(token().getToken().getClaimAsString(JwtClaims.ROLE));
+        return token().getAuthorities().contains(new SimpleGrantedAuthority(SecurityConfig.ROLE_PREFIX + role));
     }
 
     private static JwtAuthenticationToken token() {
