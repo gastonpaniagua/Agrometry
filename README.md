@@ -2,11 +2,111 @@
 
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
+![Mapa en vivo con la cosechadora y la pulverizadora en Campo Norte](docs/img/mapa-en-vivo.gif)
+
+*Mapa en vivo, acelerado 50 veces. Los datos son del simulador.*
+
+| Órdenes de trabajo | Uso de la flota |
+|---|---|
+| ![Órdenes en curso con el avance estimado de cada lote](docs/img/ordenes.png) | ![Horas con motor encendido, consumo y superficie por máquina](docs/img/reportes.png) |
+
 **Estado:** las 6 etapas están terminadas. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. También las alertas, el mantenimiento preventivo, las órdenes de trabajo y los reportes de uso.
 
 ## Stack
 
 Java 21, Spring Boot 4, PostgreSQL 17 con PostGIS, Flyway, MQTT con Mosquitto, Testcontainers y GitHub Actions. El frontend usa React, TypeScript, Vite, Tailwind, shadcn/ui, TanStack Query, Leaflet y Recharts. El simulador es de Python.
+
+## Arquitectura
+
+El backend es un monolito modular: una sola aplicación, dividida por dominios.
+
+```mermaid
+flowchart LR
+    sim["Simulador<br/>Python"] -->|"MQTT, QoS 1"| broker["Mosquitto"]
+    web["Dashboard<br/>React"] -->|"HTTP + JWT"| nginx["nginx<br/>sirve el frontend"]
+
+    subgraph backend["Backend: Spring Boot"]
+        telemetry["telemetry<br/>ingesta y estados"]
+        alerts["alerts<br/>reglas y alertas"]
+        api["API REST<br/>auth, fleet, telemetry,<br/>alerts, maintenance,<br/>operations, analytics"]
+        jobs["Tareas programadas<br/>conectividad, avance,<br/>mantenimiento y<br/>resumen diario"]
+        telemetry -->|eventos| alerts
+    end
+
+    broker --> telemetry
+    nginx -->|"/api"| api
+    telemetry --> db[("PostgreSQL<br/>+ PostGIS")]
+    alerts --> db
+    api --> db
+    jobs --> db
+```
+
+Así se procesa cada mensaje de telemetría:
+
+```mermaid
+flowchart TD
+    msg["Mensaje MQTT"] --> valid{{"¿Datos válidos y dispositivo activo?"}}
+    valid -->|no| reject["Se descarta"]
+    valid -->|sí| machine["Buscar la máquina de ese momento<br/>y calcular el estado operativo"]
+    machine --> dup{{"¿Ya estaba guardado?"}}
+    dup -->|sí| ignore["Se ignora"]
+    dup -->|no| save["Guardar en el historial"]
+    save --> latest{{"¿Es la medición más nueva?"}}
+    latest -->|sí| current["Actualizar el estado actual<br/>y evaluar las alertas*"]
+    latest -->|"no, llegó atrasada"| history["Queda solo en el historial"]
+```
+
+\* Las alertas se evalúan solo si la medición tiene 5 minutos o menos.
+
+### Entidades
+
+Todas las tablas de negocio tienen `organization_id`. Para que se lea mejor, los diagramas muestran esa relación solo en las principales y omiten las tablas internas de cálculo.
+
+**Organización y flota**
+
+```mermaid
+erDiagram
+    organizations ||--o{ clients : tiene
+    organizations ||--o{ users : tiene
+    organizations ||--o{ operators : tiene
+    organizations ||--o{ machines : tiene
+    organizations ||--o{ devices : tiene
+    clients ||--o{ establishments : tiene
+    establishments ||--o{ fields : contiene
+    users |o--o| operators : "ficha de"
+    operators ||--o{ operator_assignments : historial
+    machines ||--o{ operator_assignments : historial
+    machines ||--o{ device_installations : historial
+    devices ||--o{ device_installations : historial
+```
+
+**Telemetría, alertas y mantenimiento**
+
+```mermaid
+erDiagram
+    devices ||--o{ telemetry_events : mide
+    machines ||--o{ telemetry_events : registra
+    machines ||--o| machine_status : "estado actual"
+    machines |o--o{ alert_rules : "regla propia"
+    machines ||--o{ alerts : genera
+    machines ||--o{ maintenance_plans : tiene
+    machines ||--o{ maintenance_records : recibe
+    maintenance_plans |o--o{ alerts : avisa
+    maintenance_plans |o--o{ maintenance_records : cumple
+```
+
+**Órdenes y reportes**
+
+```mermaid
+erDiagram
+    establishments ||--o{ work_orders : ubica
+    fields |o--o{ work_orders : ubica
+    machines ||--o{ work_orders : realiza
+    operators ||--o{ work_orders : realiza
+    work_orders ||--o{ work_sessions : "se divide en"
+    work_orders |o--o{ machine_daily_usage : resume
+    machines ||--o{ machine_daily_usage : resume
+```
 
 ## Cómo ejecutarlo
 
@@ -132,6 +232,10 @@ npm run build
 | GET, POST | `/api/maintenance/records` | Servicios realizados. Consulta: todos. Alta: administrador, gerente y técnico. Se filtra con `machineId` |
 | GET | `/api/alert-rules` | Reglas vigentes: todos. Con `machineId`, las de esa máquina |
 | PUT, DELETE | `/api/alert-rules/{type}` | Cambiar una regla o volver a la anterior: administrador y gerente. Con `machineId`, solo para esa máquina |
+| GET, POST | `/api/work-orders` | Órdenes de trabajo. Consulta: todos, se filtra con `status`. Alta: administrador y gerente |
+| PUT | `/api/work-orders/{id}` | Editar una orden pendiente: administrador y gerente |
+| POST | `/api/work-orders/{id}/start`, `/pause`, `/finish` | Iniciar o reanudar, pausar y terminar: administrador, gerente y el operador asignado |
+| POST | `/api/work-orders/{id}/cancel` | Cancelar: administrador y gerente |
 | GET | `/api/analytics/usage` | Horas, combustible, hectáreas y L/ha por máquina: todos. Requiere `from` y `to`, días locales incluidos, hasta 31 |
 
 ## Telemetría
@@ -267,3 +371,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.
 - **Token en `sessionStorage`:** se conserva al recargar y se borra al cerrar la pestaña. Queda expuesto ante un XSS; una cookie `HttpOnly` lo evitaría, pero requiere protección CSRF.
 - **Limitación conocida:** los tokens duran una hora y no se revocan. Desactivar a un usuario impide nuevos ingresos, pero su token vigente sirve hasta que expira.
+
+## Licencia
+
+[MIT](LICENSE)
