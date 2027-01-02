@@ -1,14 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
+import { Download } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { usageReportQuery } from '@/api/queries'
 import { Page } from '@/components/Page'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Warning } from '@/components/Warning'
+import { downloadCsv } from '@/lib/csv'
 import { formatPeriod } from '@/lib/format'
 import { parsePeriod } from '@/lib/reportPeriod'
 import { PeriodPicker } from './PeriodPicker'
 import { UsageBars } from './UsageBars'
+import { usageCsv, usageCsvName } from './usageCsv'
 import { UsageSummary } from './UsageSummary'
 import { UsageTable } from './UsageTable'
 
@@ -39,6 +43,14 @@ export default function ReportsPage() {
             <UsageSummary {...report.data} />
             <UsageBars machines={report.data.machines} />
             <UsageTable {...report.data} />
+            <Button
+              variant="outline"
+              className="self-start"
+              onClick={() => downloadCsv(usageCsvName(report.data), usageCsv(report.data))}
+            >
+              <Download aria-hidden />
+              Exportar CSV
+            </Button>
           </>
         ))}
     </Page>

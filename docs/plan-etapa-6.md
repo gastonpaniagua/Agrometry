@@ -1,6 +1,6 @@
 # Plan de la etapa 6: órdenes de trabajo y reportes
 
-La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Las partes C y D son los reportes de consumo y ralentí.
+La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Las partes C y D son los reportes de consumo y ralentí, y la parte E los exporta a CSV.
 
 ## Parte A: backend de órdenes (hecha)
 
@@ -31,6 +31,12 @@ La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Las 
 - Consumo y RPM en el recorrido histórico de la demo, con la fórmula del simulador. Ralentí 20 minutos antes y 25 después de cada jornada, fuera de las sesiones.
 - Una demo ya creada se completa una sola vez, sin tocar los datos del simulador. Pone `usage_refresh.last_event_id` en 0, porque el resumen solo mira eventos nuevos.
 
+## Parte E: exportar a CSV (hecha)
+
+- Botón "Exportar CSV" en `/reportes`, solo si hay actividad en el período. El nombre del archivo incluye las fechas.
+- Una fila por máquina, con horas por estado, litros, hectáreas, L/ha y observaciones. Sin fila de total, para que no se sume dos veces.
+- Punto y coma, coma decimal y UTF-8 con BOM, para abrirlo directamente en Excel en español.
+
 ## Decisiones
 
 - **Superficie cubierta, no distancia por ancho:** el recorrido en estado `TRABAJANDO` se ensancha al ancho de labor y se recorta con el lote. Una superposición cuenta una sola vez y el avance no supera el 100 %.
@@ -49,6 +55,9 @@ La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Las 
 - **Resumen por id de evento:** los ids siguen el orden de llegada, así que un dato atrasado también marca su día para recalcular.
 - **Motivos en lugar de ceros:** sin ancho de labor o sin medición de consumo, la pantalla dice qué falta. Un cero se leería como un dato real.
 - **Barras en HTML:** son tres tramos por máquina; no justifican cargar Recharts en esta pantalla.
+- **CSV en el navegador:** el reporte ya llega completo y redondeado a dos decimales. Un endpoint propio solo convendría si otro sistema necesitara el archivo.
+- **Celdas vacías con motivo:** un dato que falta no se exporta como cero; la columna de observaciones dice por qué.
+- **Fórmulas neutralizadas:** el código de máquina es texto libre. Si empieza con `=`, `+`, `-` o `@`, lleva un apóstrofo adelante para que la planilla no lo ejecute.
 - **Permisos:** consultan todos. Administrador y gerente gestionan todo. El operador inicia, pausa y termina solo las órdenes de la ficha vinculada a su usuario.
 
 ## Tests
@@ -89,6 +98,16 @@ En la pantalla de reportes:
 4. En celular, la tabla se ve como fichas.
 5. Un período sin datos y un error muestran mensajes distintos.
 
+En la exportación a CSV:
+
+1. Un reporte completo genera los encabezados y una fila por máquina, con coma decimal y sin separador de miles.
+2. Sin ancho de labor o sin sensor de consumo, la celda queda vacía y se informa el motivo.
+3. Con medición parcial se informan los litros medidos y se aclara que falta una parte.
+4. Un código con punto y coma, comillas o saltos de línea no rompe las columnas.
+5. Un código que empieza como fórmula se exporta como texto.
+6. El botón descarga los datos en pantalla, con BOM y el período en el nombre, sin otra consulta.
+7. No se puede exportar durante la carga, con un error ni sin actividad.
+
 ## Fuera de estas partes
 
-Costos, exportar reportes, consumo por operador, varias máquinas en una orden y órdenes que dependen de otra.
+Costos, consumo por operador, varias máquinas en una orden y órdenes que dependen de otra.

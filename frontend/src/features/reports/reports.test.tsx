@@ -5,6 +5,7 @@ import type { EngineUsage, MachineUsage, UsageReport } from '@/api/types'
 import App from '@/App'
 import { startSession } from '@/auth/session'
 import { pageOf, stubApi } from '@/test/api'
+import { usageCsv } from './usageCsv'
 
 const user = {
   id: 'u1',
@@ -210,4 +211,67 @@ test('un período sin datos y un error muestran mensajes distintos', async () =>
   // Assert
   expect(await screen.findByText('No se pudo cargar el reporte: El período no es válido.', {}, { timeout: 5_000 })).toBeVisible()
   expect(screen.queryByText(/No hay actividad/)).not.toBeInTheDocument()
+})
+
+test('exportar descarga los datos en pantalla sin volver a consultar', async () => {
+  // Arrange
+  stubReport(report)
+  const createObjectURL = vi.fn<(file: Blob) => string>(() => 'blob:reporte')
+  const revokeObjectURL = vi.fn()
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }))
+  const downloads: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    downloads.push(`${this.download} ${this.href}`)
+  })
+  render(<App />)
+
+  // Act
+  await userEvent.click(await screen.findByRole('button', { name: 'Exportar CSV' }, { timeout: 5_000 }))
+
+  // Assert: el BOM se busca en los bytes, porque al leer el texto se descarta.
+  expect(downloads).toEqual(['uso-flota_2026-12-08_2026-12-14.csv blob:reporte'])
+  const bytes = new Uint8Array(await createObjectURL.mock.calls[0][0].arrayBuffer())
+  expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+  expect(new TextDecoder().decode(bytes)).toBe(usageCsv(report))
+  expect(revokeObjectURL).toHaveBeenCalledWith('blob:reporte')
+  expect(requestedPeriods()).toHaveLength(1)
+})
+
+test('no se puede exportar durante la carga, con un error ni sin actividad', async () => {
+  // Arrange
+  const exportButton = () => screen.queryByRole('button', { name: 'Exportar CSV' })
+  stubReport({ ...report, totals: idleFleet, machines: [{ ...harvester, usage: idleFleet }] })
+  const respond = vi.mocked(fetch).getMockImplementation()!
+  let finishLoading = () => {}
+  const loading = new Promise<void>((resolve) => (finishLoading = resolve))
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    if (String(input).startsWith('/api/analytics/usage')) await loading
+    return respond(input, init)
+  })
+
+  // Act
+  const { unmount } = render(<App />)
+
+  // Assert
+  expect(await screen.findByRole('heading', { name: 'Uso de la flota' }, { timeout: 5_000 })).toBeVisible()
+  expect(screen.queryByText(/No hay actividad/)).not.toBeInTheDocument()
+  expect(exportButton()).not.toBeInTheDocument()
+
+  // Act
+  finishLoading()
+
+  // Assert
+  expect(await screen.findByText(/No hay actividad/)).toBeVisible()
+  expect(exportButton()).not.toBeInTheDocument()
+
+  // Arrange
+  unmount()
+  stubReport({ detail: 'El período no es válido' }, 400)
+
+  // Act
+  render(<App />)
+
+  // Assert
+  expect(await screen.findByText(/No se pudo cargar el reporte/, {}, { timeout: 5_000 })).toBeVisible()
+  expect(exportButton()).not.toBeInTheDocument()
 })

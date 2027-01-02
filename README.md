@@ -314,6 +314,8 @@ El reporte se ve en `/reportes`, por los últimos 7 o 30 días o por fechas a el
 
 El L/ha es estimado y usa solo los litros consumidos en órdenes con hectáreas. Por eso puede no coincidir con dividir el combustible total por la superficie. No se informa si falta el ancho de labor o si la cobertura no es completa.
 
+"Exportar CSV" descarga el período en pantalla, con una fila por máquina. Usa punto y coma y coma decimal, como espera Excel en español. Los datos que faltan quedan vacíos, con el motivo en la columna de observaciones.
+
 ### Simulador
 
 Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el ancho de labor. Los traslados van por los bordes de los lotes, no en línea recta. Los lotes se leen al arrancar: si los cambiás, reinicialo. Cada máquina cambia de escenario cada 5 minutos. Para usar uno solo:
@@ -337,7 +339,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
 5. **Alertas y mantenimiento (lista):** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
-6. **Operaciones y analítica (lista):** órdenes de trabajo con hectáreas estimadas, y reportes de horas, consumo y ralentí. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
+6. **Operaciones y analítica (lista):** órdenes de trabajo con hectáreas estimadas, y reportes de horas, consumo y ralentí, que se exportan a CSV. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
 
 ## Decisiones técnicas
 
@@ -366,6 +368,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Avance recalculado desde cero:** así los datos atrasados suman sin un tratamiento especial, incluso hasta 7 días después de terminar la orden.
 - **Litros y hectáreas del mismo trabajo:** el L/ha solo usa lo consumido dentro de las órdenes. Con el combustible total, trabajar sin una orden lo inflaría.
 - **Resumen diario para los reportes:** sumar 30 días de tres máquinas, 1,5 millones de eventos, llevaba unos 8 segundos. Con el resumen son menos de 10 milisegundos. Solo se recalculan los días con eventos nuevos, incluidos los atrasados.
+- **CSV generado en el navegador:** el reporte ya llega completo, así que el archivo coincide con la pantalla sin repetir la consulta. Un código de máquina que empieza como fórmula se exporta como texto, para que la planilla no lo ejecute.
 - **Consultas reducidas en la base:** un día de una máquina son unos 17.000 eventos. PostgreSQL los reduce a 2000 puntos para el recorrido y a 300 intervalos para los gráficos, usando el índice por máquina y fecha.
 - **Cortes a la vista:** el recorrido y los gráficos se interrumpen si faltan más de 5 minutos de datos, en lugar de unir los extremos.
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.
