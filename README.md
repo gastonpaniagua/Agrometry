@@ -1,5 +1,10 @@
 # Agrometry
 
+[![Backend CI](https://github.com/gastonpaniagua/Agrometry/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/gastonpaniagua/Agrometry/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/gastonpaniagua/Agrometry/actions/workflows/frontend-ci.yml/badge.svg?branch=main)](https://github.com/gastonpaniagua/Agrometry/actions/workflows/frontend-ci.yml)
+[![Simulator CI](https://github.com/gastonpaniagua/Agrometry/actions/workflows/simulator-ci.yml/badge.svg?branch=main)](https://github.com/gastonpaniagua/Agrometry/actions/workflows/simulator-ci.yml)
+[![Docker CI](https://github.com/gastonpaniagua/Agrometry/actions/workflows/docker-ci.yml/badge.svg?branch=main)](https://github.com/gastonpaniagua/Agrometry/actions/workflows/docker-ci.yml)
+
 Plataforma de gestión de flotas y telemetría de maquinaria agrícola para contratistas rurales.
 
 ![Mapa en vivo con la cosechadora y la pulverizadora en Campo Norte](docs/img/mapa-en-vivo.gif)
@@ -10,7 +15,17 @@ Plataforma de gestión de flotas y telemetría de maquinaria agrícola para cont
 |---|---|
 | ![Órdenes en curso con el avance estimado de cada lote](docs/img/ordenes.png) | ![Horas con motor encendido, consumo y superficie por máquina](docs/img/reportes.png) |
 
-**Estado:** las 6 etapas están terminadas. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. También las alertas, el mantenimiento preventivo, las órdenes de trabajo y los reportes de uso.
+**Estado:** las 6 etapas están terminadas. Están listos la autenticación, la gestión de la flota, la telemetría por MQTT con estados operativos, el simulador y el dashboard con mapa en vivo, recorridos y gráficos. También las alertas, el mantenimiento preventivo, las órdenes de trabajo y los reportes de uso. El proyecto partió de una [investigación y propuesta funcional](docs/propuesta-funcional.md).
+
+## Lo más destacado
+
+- **Aislamiento entre organizaciones en dos capas:** la API filtra por la organización del token y PostgreSQL rechaza relaciones entre organizaciones distintas.
+- **Telemetría sin pérdidas ni duplicados:** cada mensaje MQTT se confirma recién después de guardarlo, y los reenvíos se descartan con una clave única.
+- **Datos atrasados bien ubicados:** quedan en el historial y suman a los reportes, sin pisar la última ubicación ni disparar alertas viejas.
+- **Hectáreas calculadas con PostGIS:** se mide la superficie cubierta dentro del lote, así que repetir una pasada no la cuenta dos veces.
+- **Reportes sobre 1,5 millones de eventos:** un resumen diario bajó la consulta de unos 8 segundos a menos de 10 milisegundos.
+
+El resto está en [Decisiones técnicas](#decisiones-técnicas).
 
 ## Stack
 
@@ -373,7 +388,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Cortes a la vista:** el recorrido y los gráficos se interrumpen si faltan más de 5 minutos de datos, en lugar de unir los extremos.
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.
 - **Token en `sessionStorage`:** se conserva al recargar y se borra al cerrar la pestaña. Queda expuesto ante un XSS; una cookie `HttpOnly` lo evitaría, pero requiere protección CSRF.
-- **Limitación conocida:** los tokens duran una hora y no se revocan. Desactivar a un usuario impide nuevos ingresos, pero su token vigente sirve hasta que expira.
+- **Limitaciones conocidas:** no hay un límite de intentos de ingreso, que haría falta antes de publicar la aplicación en internet. Además, los tokens duran una hora y no se revocan. Desactivar a un usuario impide nuevos ingresos, pero su token vigente sirve hasta que expira.
 
 ## Licencia
 
