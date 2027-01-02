@@ -4,14 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.agrometry.operations.service.WorkProgressMonitor;
-import com.agrometry.telemetry.TelemetryIntegrationTest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -21,19 +18,13 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
-/** El lote mide 1000 m de este a oeste y 500 m de norte a sur, o sea 50 ha. La máquina trabaja a 10 m de ancho. */
-class WorkOrderIntegrationTest extends TelemetryIntegrationTest {
+class WorkOrderIntegrationTest extends FieldWorkIntegrationTest {
 
-    private static final double WEST = -64.0;
-    private static final double SOUTH = -32.0;
-    private static final double METERS_PER_DEGREE_LONGITUDE = 94_492;
-    private static final double METERS_PER_DEGREE_LATITUDE = 110_879;
     private static final double TOLERANCE_HA = 0.01;
 
     private static final Instant SESSION_START = NOW.minus(Duration.ofHours(3));
@@ -42,24 +33,7 @@ class WorkOrderIntegrationTest extends TelemetryIntegrationTest {
     @Autowired
     private WorkProgressMonitor progressMonitor;
 
-    private String token;
-    private String establishmentId;
-    private String fieldId;
-    private String operatorId;
-    private String machineId;
-    private String topic;
     private long sequenceNumber;
-
-    @BeforeEach
-    void setUpField() throws Exception {
-        token = registerAdminToken();
-        establishmentId = createEstablishment(token);
-        fieldId = createField(token, establishmentId);
-        operatorId = createOperator(token, null);
-        machineId = createMachineWithWidth(token, "TRACTOR-001", "10");
-        installDevice(token, machineId, createDevice(token, "AGM-0001"), NOW.minus(Duration.ofDays(1)));
-        topic = topic(organizationIdOf(token), "AGM-0001");
-    }
 
     @Test
     @DisplayName("Una orden se inicia, pausa, reanuda y termina; un cambio de estado inválido devuelve 409")
@@ -323,88 +297,8 @@ class WorkOrderIntegrationTest extends TelemetryIntegrationTest {
         return orderId;
     }
 
-    private String createOrder(String orderMachineId) throws Exception {
-        return read(postOrder(token, establishmentId, fieldId, orderMachineId, operatorId)
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.status").value("PENDIENTE")), "$.id");
-    }
-
-    private ResultActions postOrder(
-            String userToken, String establishment, String field, String machine, String operator) throws Exception {
-        return mockMvc.perform(authorized(json(post("/api/work-orders"),
-                orderJson("Maíz", establishment, field, machine, operator)), userToken));
-    }
-
     private ResultActions updateOrder(String userToken, String orderId) throws Exception {
         return mockMvc.perform(authorized(json(put("/api/work-orders/{id}", orderId),
                 orderJson("Soja", establishmentId, fieldId, machineId, operatorId)), userToken));
-    }
-
-    private static String orderJson(
-            String crop, String establishment, String field, String machine, String operator) {
-        return """
-                {"task": "SIEMBRA", "crop": "%s", "establishmentId": "%s", "fieldId": "%s", "machineId": "%s",
-                 "operatorId": "%s"}
-                """.formatted(crop, establishment, field, machine, operator);
-    }
-
-    private ResultActions act(String userToken, String orderId, String action) throws Exception {
-        return mockMvc.perform(authorized(post("/api/work-orders/{id}/{action}", orderId, action), userToken));
-    }
-
-    private ResultActions orders(String userToken, String statuses) throws Exception {
-        return mockMvc.perform(authorized(get("/api/work-orders").param("status", statuses), userToken))
-                .andExpect(status().isOk());
-    }
-
-    private String createEstablishment(String userToken) throws Exception {
-        String clientId = read(mockMvc.perform(authorized(json(post("/api/clients"), """
-                {"name": "Agropecuaria Test"}
-                """), userToken)).andExpect(status().isCreated()), "$.id");
-        return read(mockMvc.perform(authorized(json(post("/api/establishments"), """
-                {"clientId": "%s", "name": "Campo Norte"}
-                """.formatted(clientId)), userToken)).andExpect(status().isCreated()), "$.id");
-    }
-
-    private String createField(String userToken, String establishment) throws Exception {
-        double east = longitude(1_000);
-        double north = latitude(500);
-        return read(mockMvc.perform(authorized(json(post("/api/fields"), String.format(Locale.ROOT, """
-                {"establishmentId": "%s", "name": "Lote 1", "boundary": {"type": "Polygon", "coordinates": [[
-                 [%.7f, %.7f], [%.7f, %.7f], [%.7f, %.7f], [%.7f, %.7f], [%.7f, %.7f]]]}}
-                """, establishment, WEST, SOUTH, east, SOUTH, east, north, WEST, north, WEST, SOUTH)), userToken))
-                .andExpect(status().isCreated()), "$.id");
-    }
-
-    private String createOperator(String userToken, String userId) throws Exception {
-        return read(mockMvc.perform(authorized(json(post("/api/operators"), """
-                {"fullName": "Juan Pérez", "userId": %s}
-                """.formatted(userId == null ? null : "\"" + userId + "\"")), userToken))
-                .andExpect(status().isCreated()), "$.id");
-    }
-
-    private String createMachineWithWidth(String userToken, String code, String width) throws Exception {
-        return read(mockMvc.perform(authorized(json(post("/api/machines"), machineJson(code, width)), userToken))
-                .andExpect(status().isCreated()), "$.id");
-    }
-
-    private void updateWidth(String width) throws Exception {
-        mockMvc.perform(authorized(json(put("/api/machines/{id}", machineId), machineJson("TRACTOR-001", width)), token))
-                .andExpect(status().isOk());
-    }
-
-    private static String machineJson(String code, String width) {
-        return """
-                {"code": "%s", "type": "TRACTOR", "brand": "John Deere", "model": "6155M", "engineHours": 100,
-                 "workingWidthM": %s, "active": true}
-                """.formatted(code, width);
-    }
-
-    private static double longitude(double eastM) {
-        return WEST + eastM / METERS_PER_DEGREE_LONGITUDE;
-    }
-
-    private static double latitude(double northM) {
-        return SOUTH + northM / METERS_PER_DEGREE_LATITUDE;
     }
 }

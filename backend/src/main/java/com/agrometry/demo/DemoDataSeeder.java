@@ -7,6 +7,7 @@ import com.agrometry.auth.repository.OrganizationRepository;
 import com.agrometry.auth.repository.UserRepository;
 import com.agrometry.common.spatial.GeoJsonPolygon;
 import com.agrometry.common.spatial.PolygonMapper;
+import com.agrometry.common.time.BusinessTimeProperties;
 import com.agrometry.fleet.entity.Client;
 import com.agrometry.fleet.entity.Device;
 import com.agrometry.fleet.entity.DeviceInstallation;
@@ -16,7 +17,6 @@ import com.agrometry.fleet.entity.Machine;
 import com.agrometry.fleet.entity.MachineType;
 import com.agrometry.fleet.entity.Operator;
 import com.agrometry.fleet.entity.OperatorAssignment;
-import com.agrometry.maintenance.config.MaintenanceProperties;
 import com.agrometry.maintenance.entity.MaintenancePlan;
 import com.agrometry.maintenance.entity.MaintenanceRecord;
 import com.agrometry.maintenance.model.Currency;
@@ -51,7 +51,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     private final PasswordEncoder passwordEncoder;
     private final EntityManager entityManager;
     private final MaintenanceQueryRepository maintenanceQueryRepository;
-    private final MaintenanceProperties maintenanceProperties;
+    private final BusinessTimeProperties timeProperties;
     private final DemoWorkOrderSeeder workOrderSeeder;
     private final String adminPassword;
 
@@ -61,7 +61,7 @@ public class DemoDataSeeder implements ApplicationRunner {
             PasswordEncoder passwordEncoder,
             EntityManager entityManager,
             MaintenanceQueryRepository maintenanceQueryRepository,
-            MaintenanceProperties maintenanceProperties,
+            BusinessTimeProperties timeProperties,
             DemoWorkOrderSeeder workOrderSeeder,
             @Value("${agrometry.demo.admin-password}") String adminPassword) {
         this.organizationRepository = organizationRepository;
@@ -69,7 +69,7 @@ public class DemoDataSeeder implements ApplicationRunner {
         this.passwordEncoder = passwordEncoder;
         this.entityManager = entityManager;
         this.maintenanceQueryRepository = maintenanceQueryRepository;
-        this.maintenanceProperties = maintenanceProperties;
+        this.timeProperties = timeProperties;
         this.workOrderSeeder = workOrderSeeder;
         this.adminPassword = adminPassword;
     }
@@ -179,7 +179,7 @@ public class DemoDataSeeder implements ApplicationRunner {
     }
 
     private LocalDate daysBeforeToday(int days) {
-        return maintenanceProperties.today().minusDays(days);
+        return timeProperties.today().minusDays(days);
     }
 
     /** Relativas a las horas actuales, porque en una demo en uso el simulador ya las hizo avanzar. */

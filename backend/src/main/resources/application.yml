@@ -17,6 +17,8 @@ spring:
       hibernate.jdbc.time_zone: UTC
 
 agrometry:
+  time:
+    zone: America/Argentina/Buenos_Aires
   jwt:
     secret: ${JWT_SECRET}
     issuer: agrometry
@@ -35,11 +37,12 @@ agrometry:
     max-measurement-gap: 2m
   maintenance:
     check-interval: 5m
-    zone: America/Argentina/Buenos_Aires
   operations:
     progress-interval: 1m
     max-track-gap: 1m
     late-data-window: 7d
+  analytics:
+    usage-interval: 1m
 
 management:
   endpoints:

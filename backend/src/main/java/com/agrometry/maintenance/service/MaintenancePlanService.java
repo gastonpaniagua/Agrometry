@@ -3,8 +3,8 @@ package com.agrometry.maintenance.service;
 import com.agrometry.common.error.InvalidRequestException;
 import com.agrometry.common.error.ResourceNotFoundException;
 import com.agrometry.common.security.CurrentUser;
+import com.agrometry.common.time.BusinessTimeProperties;
 import com.agrometry.fleet.service.MachineService;
-import com.agrometry.maintenance.config.MaintenanceProperties;
 import com.agrometry.maintenance.dto.CreateMaintenancePlanRequest;
 import com.agrometry.maintenance.dto.MaintenancePlanResponse;
 import com.agrometry.maintenance.dto.UpdateMaintenancePlanRequest;
@@ -32,7 +32,7 @@ public class MaintenancePlanService {
     private final MaintenanceQueryRepository queryRepository;
     private final MaintenanceAlertService alertService;
     private final MachineService machineService;
-    private final MaintenanceProperties properties;
+    private final BusinessTimeProperties timeProperties;
     private final CurrentUser currentUser;
 
     public MaintenancePlanService(
@@ -40,13 +40,13 @@ public class MaintenancePlanService {
             MaintenanceQueryRepository queryRepository,
             MaintenanceAlertService alertService,
             MachineService machineService,
-            MaintenanceProperties properties,
+            BusinessTimeProperties timeProperties,
             CurrentUser currentUser) {
         this.planRepository = planRepository;
         this.queryRepository = queryRepository;
         this.alertService = alertService;
         this.machineService = machineService;
-        this.properties = properties;
+        this.timeProperties = timeProperties;
         this.currentUser = currentUser;
     }
 
@@ -56,7 +56,7 @@ public class MaintenancePlanService {
             // Sin esto, una máquina ajena devolvería una lista vacía en lugar de 404.
             machineService.get(machineId);
         }
-        LocalDate today = properties.today();
+        LocalDate today = timeProperties.today();
         return queryRepository.findPlans(currentUser.organizationId(), machineId, includeInactive).stream()
                 .map(plan -> MaintenancePlanResponse.from(plan, today))
                 .sorted(MOST_URGENT_FIRST)
@@ -67,7 +67,7 @@ public class MaintenancePlanService {
     public MaintenancePlanResponse create(CreateMaintenancePlanRequest request) {
         machineService.get(request.machineId());
         requireInterval(request.intervalHours(), request.intervalDays());
-        LocalDate today = properties.today();
+        LocalDate today = timeProperties.today();
         LocalDate startDate = request.lastServiceDate() == null ? today : request.lastServiceDate();
         if (startDate.isAfter(today)) {
             throw new InvalidRequestException("La fecha del último servicio no puede ser futura");
@@ -100,7 +100,7 @@ public class MaintenancePlanService {
         planRepository.saveAndFlush(plan);
         MaintenancePlanState state = queryRepository.findPlan(currentUser.organizationId(), plan.getId());
         alertService.sync(state, currentUser.id());
-        return MaintenancePlanResponse.from(state, properties.today());
+        return MaintenancePlanResponse.from(state, timeProperties.today());
     }
 
     private static void requireInterval(Integer intervalHours, Integer intervalDays) {

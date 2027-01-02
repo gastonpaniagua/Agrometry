@@ -2,9 +2,9 @@ package com.agrometry.maintenance.service;
 
 import com.agrometry.common.error.InvalidRequestException;
 import com.agrometry.common.security.CurrentUser;
+import com.agrometry.common.time.BusinessTimeProperties;
 import com.agrometry.common.web.PageResponse;
 import com.agrometry.fleet.service.MachineService;
-import com.agrometry.maintenance.config.MaintenanceProperties;
 import com.agrometry.maintenance.dto.CreateMaintenanceRecordRequest;
 import com.agrometry.maintenance.dto.MaintenanceRecordResponse;
 import com.agrometry.maintenance.entity.MaintenancePlan;
@@ -24,7 +24,7 @@ public class MaintenanceRecordService {
     private final MaintenancePlanService planService;
     private final MaintenanceAlertService alertService;
     private final MachineService machineService;
-    private final MaintenanceProperties properties;
+    private final BusinessTimeProperties timeProperties;
     private final CurrentUser currentUser;
 
     public MaintenanceRecordService(
@@ -33,14 +33,14 @@ public class MaintenanceRecordService {
             MaintenancePlanService planService,
             MaintenanceAlertService alertService,
             MachineService machineService,
-            MaintenanceProperties properties,
+            BusinessTimeProperties timeProperties,
             CurrentUser currentUser) {
         this.recordRepository = recordRepository;
         this.queryRepository = queryRepository;
         this.planService = planService;
         this.alertService = alertService;
         this.machineService = machineService;
-        this.properties = properties;
+        this.timeProperties = timeProperties;
         this.currentUser = currentUser;
     }
 
@@ -61,7 +61,7 @@ public class MaintenanceRecordService {
         if (plan != null && !plan.getMachineId().equals(request.machineId())) {
             throw new InvalidRequestException("El plan es de otra máquina");
         }
-        if (request.serviceDate().isAfter(properties.today())) {
+        if (request.serviceDate().isAfter(timeProperties.today())) {
             throw new InvalidRequestException("La fecha del servicio no puede ser futura");
         }
         if ((request.cost() == null) != (request.currency() == null)) {

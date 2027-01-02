@@ -8,7 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.agrometry.maintenance.config.MaintenanceProperties;
+import com.agrometry.common.time.BusinessTimeProperties;
 import com.agrometry.maintenance.service.MaintenanceMonitor;
 import com.agrometry.telemetry.TelemetryIntegrationTest;
 import java.time.Duration;
@@ -30,7 +30,7 @@ class MaintenanceIntegrationTest extends TelemetryIntegrationTest {
     private MaintenanceMonitor maintenanceMonitor;
 
     @Autowired
-    private MaintenanceProperties properties;
+    private BusinessTimeProperties timeProperties;
 
     private Instant now;
     private LocalDate today;
@@ -42,7 +42,7 @@ class MaintenanceIntegrationTest extends TelemetryIntegrationTest {
     @BeforeEach
     void setUpMachine() throws Exception {
         now = Instant.now().truncatedTo(ChronoUnit.MILLIS);
-        today = properties.today();
+        today = timeProperties.today();
         token = registerAdminToken();
         machineId = createMachine(token, "TRACTOR-001");
         installDevice(token, machineId, createDevice(token, SERIAL), now.minus(Duration.ofHours(4)));

@@ -1,5 +1,6 @@
 package com.agrometry.operations.service;
 
+import com.agrometry.common.time.BusinessTimeProperties;
 import com.agrometry.operations.config.OperationsProperties;
 import com.agrometry.operations.repository.WorkProgressRepository;
 import java.time.Duration;
@@ -23,10 +24,15 @@ public class WorkProgressMonitor {
 
     private final WorkProgressRepository progressRepository;
     private final OperationsProperties properties;
+    private final BusinessTimeProperties timeProperties;
 
-    public WorkProgressMonitor(WorkProgressRepository progressRepository, OperationsProperties properties) {
+    public WorkProgressMonitor(
+            WorkProgressRepository progressRepository,
+            OperationsProperties properties,
+            BusinessTimeProperties timeProperties) {
         this.progressRepository = progressRepository;
         this.properties = properties;
+        this.timeProperties = timeProperties;
     }
 
     @Scheduled(fixedDelayString = "${agrometry.operations.progress-interval}")
@@ -38,7 +44,8 @@ public class WorkProgressMonitor {
     /** Una orden que falla no impide actualizar las demás. */
     private void updateProgress(UUID orderId) {
         try {
-            progressRepository.updateProgress(orderId, properties.maxTrackGap(), Instant.now());
+            progressRepository.updateProgress(
+                    orderId, properties.maxTrackGap(), timeProperties.zone(), Instant.now());
         } catch (DataAccessException exception) {
             log.error("No se pudo calcular el avance de la orden {}", orderId, exception);
         }

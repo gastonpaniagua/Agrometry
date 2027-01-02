@@ -1,8 +1,8 @@
 package com.agrometry.demo;
 
+import com.agrometry.common.time.BusinessTimeProperties;
 import com.agrometry.fleet.entity.Field;
 import com.agrometry.fleet.entity.Machine;
-import com.agrometry.maintenance.config.MaintenanceProperties;
 import com.agrometry.operations.config.OperationsProperties;
 import com.agrometry.operations.entity.WorkOrder;
 import com.agrometry.operations.entity.WorkSession;
@@ -50,12 +50,12 @@ class DemoWorkOrderSeeder {
             JdbcTemplate jdbcTemplate,
             WorkProgressRepository progressRepository,
             OperationsProperties operationsProperties,
-            MaintenanceProperties maintenanceProperties) {
+            BusinessTimeProperties timeProperties) {
         this.entityManager = entityManager;
         this.jdbcTemplate = jdbcTemplate;
         this.progressRepository = progressRepository;
         this.operationsProperties = operationsProperties;
-        this.zone = maintenanceProperties.zone();
+        this.zone = timeProperties.zone();
     }
 
     private record Equipment(Machine machine, UUID operatorId, UUID deviceId) {
@@ -133,7 +133,7 @@ class DemoWorkOrderSeeder {
         }
 
         entityManager.flush();
-        progressRepository.updateProgress(order.getId(), operationsProperties.maxTrackGap(), Instant.now());
+        progressRepository.updateProgress(order.getId(), operationsProperties.maxTrackGap(), zone, Instant.now());
         return firstDay;
     }
 

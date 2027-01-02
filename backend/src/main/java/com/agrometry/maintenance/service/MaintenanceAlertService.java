@@ -2,7 +2,7 @@ package com.agrometry.maintenance.service;
 
 import com.agrometry.alerts.model.AlertSeverity;
 import com.agrometry.alerts.repository.AlertRepository;
-import com.agrometry.maintenance.config.MaintenanceProperties;
+import com.agrometry.common.time.BusinessTimeProperties;
 import com.agrometry.maintenance.model.MaintenancePlanState;
 import com.agrometry.maintenance.model.MaintenanceStatus;
 import java.time.Instant;
@@ -15,11 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class MaintenanceAlertService {
 
     private final AlertRepository alertRepository;
-    private final MaintenanceProperties properties;
+    private final BusinessTimeProperties timeProperties;
 
-    public MaintenanceAlertService(AlertRepository alertRepository, MaintenanceProperties properties) {
+    public MaintenanceAlertService(AlertRepository alertRepository, BusinessTimeProperties timeProperties) {
         this.alertRepository = alertRepository;
-        this.properties = properties;
+        this.timeProperties = timeProperties;
     }
 
     /**
@@ -29,7 +29,7 @@ public class MaintenanceAlertService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public void sync(MaintenancePlanState plan, UUID userId) {
-        MaintenanceStatus status = plan.dueOn(properties.today()).status();
+        MaintenanceStatus status = plan.dueOn(timeProperties.today()).status();
         if (!plan.monitored() || status == MaintenanceStatus.AL_DIA) {
             alertRepository.resolveMaintenance(plan.id(), userId, Instant.now());
             return;

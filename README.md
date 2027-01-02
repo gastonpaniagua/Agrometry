@@ -110,6 +110,7 @@ npm run build
 | GET, POST | `/api/maintenance/records` | Servicios realizados. Consulta: todos. Alta: administrador, gerente y técnico. Se filtra con `machineId` |
 | GET | `/api/alert-rules` | Reglas vigentes: todos. Con `machineId`, las de esa máquina |
 | PUT, DELETE | `/api/alert-rules/{type}` | Cambiar una regla o volver a la anterior: administrador y gerente. Con `machineId`, solo para esa máquina |
+| GET | `/api/analytics/usage` | Horas, combustible, hectáreas y L/ha por máquina: todos. Requiere `from` y `to`, días locales incluidos, hasta 31 |
 
 ## Telemetría
 
@@ -175,6 +176,18 @@ La alerta se resuelve al registrar el servicio, no a mano. Un servicio sin plan 
 
 Una orden pasa por `PENDIENTE`, `EN_CURSO`, `PAUSADA` y `TERMINADA`, o se cancela. Mientras está en curso, cada minuto se estiman las hectáreas con el recorrido y el ancho de labor de la máquina. Sin ese ancho no se informan. El operador solo maneja las órdenes de la ficha vinculada a su usuario. Se crean y se siguen en `/ordenes`, también desde el celular.
 
+### Uso de la flota
+
+El reporte suma, por máquina y por día local, las horas trabajando, en transporte y en ralentí, y los litros según el consumo informado. Una tarea actualiza el resumen cada minuto. Si pasan más de 60 segundos entre dos mediciones, ese tramo no se cuenta.
+
+| `fuelCoverage` | Tiempo con motor encendido que tiene medición de consumo |
+|---|---|
+| `COMPLETA` | desde el 95 % |
+| `PARCIAL` | menos. Los litros son solo los medidos |
+| `SIN_DATOS` | nada. Los litros van en `null`, no en cero |
+
+El L/ha es estimado y usa solo los litros consumidos en órdenes con hectáreas. Por eso puede no coincidir con dividir el combustible total por la superficie. No se informa si falta el ancho de labor o si la cobertura no es completa.
+
 ### Simulador
 
 Pide las máquinas y los lotes a la API y recorre cada lote en pasadas según el ancho de labor. Los traslados van por los bordes de los lotes, no en línea recta. Los lotes se leen al arrancar: si los cambiás, reinicialo. Cada máquina cambia de escenario cada 5 minutos. Para usar uno solo:
@@ -198,7 +211,7 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 3. **Telemetría (lista):** simulador, MQTT, duplicados, datos atrasados y estados.
 4. **Dashboard (lista):** mapa en vivo, recorridos y gráficos. Detalle en [docs/plan-etapa-4.md](docs/plan-etapa-4.md).
 5. **Alertas y mantenimiento (lista):** reglas con duración, alertas sin repetir y servicios por horas. Detalle en [docs/plan-etapa-5.md](docs/plan-etapa-5.md).
-6. **Operaciones y analítica (en curso):** listas las órdenes de trabajo con hectáreas estimadas. Faltan los reportes de consumo y ralentí. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
+6. **Operaciones y analítica (en curso):** listas las órdenes de trabajo con hectáreas estimadas. También está la API de consumo y ralentí; falta su pantalla. Detalle en [docs/plan-etapa-6.md](docs/plan-etapa-6.md).
 
 ## Decisiones técnicas
 
@@ -223,6 +236,8 @@ El detalle está en [docs/plan-etapa-3.md](docs/plan-etapa-3.md).
 - **Fechas de servicio en hora argentina:** son días y no instantes. En UTC, un servicio cargado a las 22 quedaría con la fecha del día siguiente.
 - **Hectáreas por superficie cubierta:** PostGIS ensancha el recorrido al ancho de labor y lo recorta con el lote. Multiplicar distancia por ancho contaría dos veces las superposiciones.
 - **Avance recalculado desde cero:** así los datos atrasados suman sin un tratamiento especial, incluso hasta 7 días después de terminar la orden.
+- **Litros y hectáreas del mismo trabajo:** el L/ha solo usa lo consumido dentro de las órdenes. Con el combustible total, trabajar sin una orden lo inflaría.
+- **Resumen diario para los reportes:** sumar 30 días de tres máquinas, 1,5 millones de eventos, llevaba unos 8 segundos. Con el resumen son menos de 10 milisegundos. Solo se recalculan los días con eventos nuevos, incluidos los atrasados.
 - **Consultas reducidas en la base:** un día de una máquina son unos 17.000 eventos. PostgreSQL los reduce a 2000 puntos para el recorrido y a 300 intervalos para los gráficos, usando el índice por máquina y fecha.
 - **Cortes a la vista:** el recorrido y los gráficos se interrumpen si faltan más de 5 minutos de datos, en lugar de unir los extremos.
 - **Mapa por consulta periódica:** el dashboard pide el estado de la flota cada 5 segundos, igual que el simulador. A esta escala, WebSocket suma complejidad sin una mejora visible.

@@ -1,6 +1,6 @@
 # Plan de la etapa 6: órdenes de trabajo y reportes
 
-La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Los reportes de consumo y ralentí se planifican después.
+La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Las partes C y D son los reportes de consumo y ralentí.
 
 ## Parte A: backend de órdenes (hecha)
 
@@ -17,6 +17,19 @@ La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Los 
 - Acciones según el rol. Terminar y cancelar piden confirmación. Las canceladas no se listan.
 - Datos de demo en los tres grupos, con recorridos históricos generados. También se agregan a una demo ya creada.
 
+## Parte C: backend de reportes (hecha)
+
+- `GET /api/analytics/usage`: horas por estado, combustible, hectáreas y L/ha por máquina, y los totales de la flota.
+- Migración V9: hectáreas de cada orden por día. Las órdenes ya calculadas se procesan una vez más para completarlas.
+- Migración V10: resumen diario por máquina y orden, que una tarea `@Scheduled` actualiza cada minuto.
+- La zona horaria pasa de `maintenance` a `common`, en `agrometry.time.zone`.
+
+## Parte D: pantalla de reportes y demo (pendiente)
+
+- Página `/reportes`: resumen, barras por máquina y tabla de consumo. En celular, la tabla pasa a fichas.
+- Consumo y RPM en el recorrido histórico de la demo, y ralentí antes y después de cada jornada.
+- Completar una demo existente no genera eventos nuevos: hay que poner `usage_refresh.last_event_id` en 0 para que el resumen los tome.
+
 ## Decisiones
 
 - **Superficie cubierta, no distancia por ancho:** el recorrido en estado `TRABAJANDO` se ensancha al ancho de labor y se recorta con el lote. Una superposición cuenta una sola vez y el avance no supera el 100 %.
@@ -28,6 +41,11 @@ La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Los 
 - **Inicio manual:** entrar al lote no inicia la orden, para no confundir un traslado con trabajo.
 - **Avance sobre la silueta del lote:** se pinta una parte igual al porcentaje. Muestra cuánto se hizo y no por dónde, porque la API no devuelve la figura recorrida.
 - **Demo con el cálculo real:** se guarda telemetría histórica y las hectáreas salen de la misma consulta que usa la aplicación. Es anterior a los datos del simulador, para no mezclar dos recorridos.
+- **Hectáreas por día:** lo que se superpone entre días se reparte en proporción, así la suma coincide con el total de la orden.
+- **Mismo corte para litros y hectáreas:** ninguno cuenta los tramos de más de 1 minuto sin datos.
+- **L/ha solo con órdenes:** lo trabajado sin una orden suma horas y litros, pero no tiene superficie conocida. Las órdenes canceladas tampoco cuentan para hectáreas ni L/ha.
+- **Resumen diario en lugar de un índice:** para 30 días de tres máquinas, la consulta directa tardaba 8 s y con un índice de 154 MB, 5 s. Con el resumen tarda menos de 10 ms.
+- **Resumen por id de evento:** los ids siguen el orden de llegada, así que un dato atrasado también marca su día para recalcular.
 - **Permisos:** consultan todos. Administrador y gerente gestionan todo. El operador inicia, pausa y termina solo las órdenes de la ficha vinculada a su usuario.
 
 ## Tests
@@ -39,6 +57,16 @@ La parte A cubre el backend de órdenes; la parte B, su pantalla y la demo. Los 
 5. Sin ancho de labor no se informan hectáreas ni avance.
 6. Una máquina no puede trabajar en dos órdenes, ni aunque se inicien al mismo tiempo.
 7. Los recursos de otra organización devuelven 404, y un operador recibe 403 al crear una orden u operar una ajena.
+
+En los reportes:
+
+1. Un recorrido conocido da las horas por estado y los litros esperados.
+2. Un corte de señal no suma horas ni litros, y una medición sin estado no cuenta como ralentí.
+3. Un dato atrasado suma al día local en que se midió, y un duplicado no cambia nada.
+4. Las hectáreas de una orden de dos días se reparten y suman el total, aunque se superpongan.
+5. Trabajar sin una orden suma combustible, pero no modifica el L/ha.
+6. Sin ancho de labor no hay hectáreas ni L/ha, y sin sensor de consumo los litros no son cero.
+7. Otra organización no ve las máquinas ni los totales, y un período inválido devuelve 400.
 
 En el frontend:
 
@@ -52,4 +80,4 @@ En el frontend:
 
 ## Fuera de estas partes
 
-Consumo, L/ha, horas en ralentí, varias máquinas en una orden y órdenes que dependen de otra.
+Costos, exportar reportes, consumo por operador, varias máquinas en una orden y órdenes que dependen de otra.
