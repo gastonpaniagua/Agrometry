@@ -1,0 +1,35 @@
+name: Simulator CI
+
+on:
+  push:
+    branches: [main]
+    paths: ["simulator/**", ".github/workflows/simulator-ci.yml"]
+  pull_request:
+    paths: ["simulator/**", ".github/workflows/simulator-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        # La mínima que indica el README y la de la imagen de Docker.
+        python-version: ["3.10", "3.13"]
+    defaults:
+      run:
+        working-directory: simulator
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: simulator/requirements.txt
+      - run: pip install -r requirements.txt
+      # Los tests no importan main.py: esto comprueba que arranque en cada versión.
+      - run: python main.py --help
+      - run: python -m unittest -v
